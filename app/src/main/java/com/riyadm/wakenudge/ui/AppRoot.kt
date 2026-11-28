@@ -69,6 +69,8 @@ import com.riyadm.wakenudge.ui.nav.HealthRoute
 import com.riyadm.wakenudge.ui.nav.ProtectionRoute
 import com.riyadm.wakenudge.ui.protection.ProtectionScreen
 import com.riyadm.wakenudge.ui.nav.MorningRoute
+import com.riyadm.wakenudge.ui.report.ReportTab
+import com.riyadm.wakenudge.ui.report.ReportTabRequest
 import com.riyadm.wakenudge.ui.sounds.SleepSoundsScreen
 import com.riyadm.wakenudge.ui.sleeptrack.SleepTrackScreen
 import com.riyadm.wakenudge.ui.report.ReportScreen
@@ -230,6 +232,15 @@ private fun AppNavHost(nav: NavHostController) {
                 onCreateAlarm = onceResumed2 { h, m -> nav.navigate(AlarmEditRoute(alarmId = 0, hour = h, minute = m)) },
                 onOpenSleepTracking = dropUnlessResumed { nav.navigate(SleepTrackRoute) },
                 onOpenSleepSounds = dropUnlessResumed { nav.navigate(SleepSoundsRoute) },
+                onOpenSleepReport = dropUnlessResumed {
+                    ReportTabRequest.pending.value = ReportTab.SLEEP
+                    // The same move as tapping Report in the bottom bar.
+                    nav.navigate(MorningRoute) {
+                        popUpTo(AlarmsRoute) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
             )
         }
         composable<SleepTrackRoute> { SleepTrackScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }

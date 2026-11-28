@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 Releases are built and published automatically from `main` and numbered `MAJOR.MINOR.N`, where `N` is the commit count
 (see [docs/RELEASING.md](docs/RELEASING.md)); the notes of each GitHub release list the commits it contains.
 
+## Sleep score
+
+### Added
+- **A sleep score from 0 to 100 for each tracked night**, shown as a ring at the top of the Sleep screen for the latest
+  scored night, with Great, Good, Fair or Poor. Tap the ring to see the night and the four parts of the score: time asleep,
+  time to fall asleep, time awake after falling asleep, and how much of the time in bed was sleep, each with its points
+  and what earns full points. It comes from the same movement estimate as the rest of sleep tracking, so it is a way to
+  compare your own nights, not a medical measure; the deep, light and REM stages are not part of it. Nights under an hour
+  or with too little movement data get no score
+- **The Sleep report shows the week's average score**, and each night in the list shows its score
+- **"My sleep report" on the Sleep screen** opens the Report tab on the Sleep section
+
 ## Sleep tracking, sleep sounds, habits and a weekly wake-up report
 
 Four features that sit next to the alarm, not inside it: each keeps its own database, service and receivers, only watches

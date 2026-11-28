@@ -4,7 +4,7 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 
 | Layer | Where it runs | What it proves |
 |---|---|---|
-| **JVM unit tests** (1056, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning |
+| **JVM unit tests** (1064, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
 | **Instrumented engine tests** (147, with the migration, update-state and widget tests, and the 7 sleep and habit storage tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
 | **Instrumented UI tests** (90, 22 of them for the update popup and the About screen, and one for sleep sounds) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
@@ -169,7 +169,9 @@ All of these run on the JVM except where marked instrumented. The instrumented o
 (`:app:compileDebugAndroidTestKotlin`) and passed on the Pixel 6 with the rest of the suite; they use in-memory databases and scratch
 folders, so the phone's own nights and habits are not touched.
 
-- **Sleep tracking** (54 JVM tests). `SleepStageEstimatorTest` (13): a typical night's latency, deep only inside the long
+- **Sleep tracking** (62 JVM tests). `SleepScoreTest` (8): a long calm night scores 100, the parts add up, each part's
+  straight line and its ends, long sleep losing at most 12 points, no score without an estimate, for a short night or with
+  no sleep found, the bands, and the week's average leaving unscored nights out. `SleepStageEstimatorTest` (13): a typical night's latency, deep only inside the long
   still run, REM only an hour after falling asleep, an exact 3-minute awake bout, the same result for a noisier sensor,
   the 10-minute and half-coverage thresholds, gaps, no movement, never settling, a single turn staying sleep, short
   sessions, snoring ruling out REM, and a loud sound that is not a snore with a twitch counting as awake.
@@ -248,6 +250,15 @@ blocked, and the ring above is what happens instead.
   today reads "today, not done yet".
 - **Not on the phone**: a real night's stages, battery over a night, how the sounds and music sound, habit reminders
   arriving; see "still to check" below.
+
+### The sleep score on the phone
+
+Debug build on the Pixel 6, with two made-up nights written into the debug app's own `sleep.db` (no real night was
+tracked) and removed afterwards. The Sleep screen showed the gauge with the latest scored night (100, Great) and its dates;
+with no scored night it shows an empty ring, a dash and why. Tapping the gauge opened the night with each part's points; a
+worse night scored 54, Fair (16 + 11 + 11 + 16, matching the rules by hand), with a partly filled ring. "My sleep report"
+opened Report on the Sleep section, which showed the week's average score and a score on each night. At font scale 2.0 the
+gauge's text first touched the ring; it is now capped at 1.3 times inside the ring and was checked again.
 
 ### Earlier device runs
 

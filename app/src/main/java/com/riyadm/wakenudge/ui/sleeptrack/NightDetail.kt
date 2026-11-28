@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,7 @@ import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.data.sleep.SnoreClip
 import com.riyadm.wakenudge.domain.sleep.Night
 import com.riyadm.wakenudge.domain.sleep.NightVerdict
+import com.riyadm.wakenudge.domain.sleep.score
 import com.riyadm.wakenudge.ui.components.ConfirmDialog
 import com.riyadm.wakenudge.ui.util.currentLocale
 import com.riyadm.wakenudge.ui.util.rememberIs24Hour
@@ -105,7 +107,7 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -198,6 +200,14 @@ fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDe
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    val score = d.night.score
+                    SectionCard(stringResource(R.string.sleepscore_title)) {
+                        SleepScoreGauge(score?.total, stringResource(R.string.sleepscore_this_night), Modifier.align(Alignment.CenterHorizontally))
+                        if (score != null) SleepScoreBreakdown(score)
+                        else Text(stringResource(R.string.sleepscore_not_scored), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 item { NightNumbers(d.night) }
                 if (d.night.summary.hasEstimate && d.night.summary.latencyMs != null) {
                     item {

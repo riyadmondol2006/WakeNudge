@@ -105,4 +105,29 @@
     <string name="sleeptrack_notif_mic_on">Microphone on: listening for snoring on this phone. Movement is tracked too.</string>
     <string name="sleeptrack_notif_movement">Tracking movement. Microphone off.</string>
     <string name="sleeptrack_notif_mic_stopped">An alarm rang, so the microphone is off. Movement is still tracked until you dismiss it.</string>
+    <!-- Sleep score -->
+    <string name="sleepscore_title">Sleep score</string>
+    <string name="sleepscore_last_night">Last night</string>
+    <string name="sleepscore_this_night">This night</string>
+    <string name="sleepscore_out_of">out of 100</string>
+    <string name="sleepscore_spoken">Sleep score %1$d out of 100, %2$s</string>
+    <string name="sleepscore_spoken_none">No sleep score yet</string>
+    <string name="sleepscore_great">Great</string>
+    <string name="sleepscore_good">Good</string>
+    <string name="sleepscore_fair">Fair</string>
+    <string name="sleepscore_poor">Poor</string>
+    <string name="sleepscore_none_yet">Track a night with your phone on the bed to get a score.</string>
+    <string name="sleepscore_none_recent">No scored night in the last 7 days. Nights under an hour, or with too little movement data, get no score.</string>
+    <string name="sleepscore_not_scored">This night has no score: it was under an hour, or there was too little movement data.</string>
+    <string name="sleepscore_part_asleep">Time asleep</string>
+    <string name="sleepscore_part_latency">Time to fall asleep</string>
+    <string name="sleepscore_part_awake">Awake after falling asleep</string>
+    <string name="sleepscore_part_efficiency">Time in bed spent asleep</string>
+    <string name="sleepscore_points">%1$d of %2$d</string>
+    <string name="sleepscore_part_spoken">%1$s: %2$d of %3$d points</string>
+    <string name="sleepscore_how">Full points for 7 to 9 hours asleep, falling asleep within 20 minutes, under 20 minutes awake in the night, and sleeping for nine tenths of your time in bed. It comes from the same movement estimate as the rest of this page, so use it to compare your own nights, not as a medical measure.</string>
+    <string name="sleepscore_avg">Avg. sleep score</string>
+    <string name="sleepscore_row">Score %1$d · %2$s</string>
+    <string name="sleepscore_my_report">My sleep report</string>
+    <string name="sleepscore_my_report_summary">Your nights, week by week</string>
 </resources>

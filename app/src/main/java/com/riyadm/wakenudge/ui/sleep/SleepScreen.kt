@@ -1,5 +1,16 @@
 package com.riyadm.wakenudge.ui.sleep
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.riyadm.wakenudge.domain.sleep.score
+import com.riyadm.wakenudge.ui.sleeptrack.NightDetailDialog
+import com.riyadm.wakenudge.ui.sleeptrack.SleepScoreGauge
+import com.riyadm.wakenudge.ui.sleeptrack.nightTitle
 import androidx.compose.material.icons.outlined.CheckCircle
 import com.riyadm.wakenudge.ui.util.currentLocale
 import androidx.compose.foundation.layout.Arrangement
@@ -71,10 +82,13 @@ fun SleepScreen(
     onCreateAlarm: (hour: Int, minute: Int) -> Unit,
     onOpenSleepTracking: () -> Unit,
     onOpenSleepSounds: () -> Unit,
+    onOpenSleepReport: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SleepViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val lastScored by viewModel.lastScored.collectAsStateWithLifecycle()
+    var nightOpen by rememberSaveable { mutableStateOf<Long?>(null) }
     val nextWake by viewModel.nextWake.collectAsStateWithLifecycle()
     val is24 = rememberIs24Hour(settings.timeFormat)
     val bed = settings.bedtime
@@ -108,14 +122,17 @@ fun SleepScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                SleepScoreCard(lastScored, is24, onTrack = onOpenSleepTracking, onOpenNight = { nightOpen = it })
+            }
+            item {
                 SettingsGroup {
                     item { shape ->
                         NavRow(
-                            title = stringResource(R.string.sleep_track_title),
-                            summary = stringResource(R.string.sleep_track_entry_summary),
-                            icon = Icons.Outlined.Hotel,
+                            title = stringResource(R.string.sleepscore_my_report),
+                            summary = stringResource(R.string.sleepscore_my_report_summary),
+                            icon = Icons.Outlined.Insights,
                             shape = shape,
-                            onClick = onOpenSleepTracking,
+                            onClick = onOpenSleepReport,
                         )
                     }
                     item { shape ->
@@ -180,6 +197,36 @@ fun SleepScreen(
     }
     if (typing) {
         TimeEntryDialog(hour, minute, is24, onConfirm = { h, m -> hour = h; minute = m }, onDismiss = { typing = false })
+    }
+    nightOpen?.let { id -> NightDetailDialog(id, onDismiss = { nightOpen = null }) }
+}
+
+/** Last night's sleep score as a gauge, with the way to track tonight. Tapping the gauge opens that night. */
+@Composable
+private fun SleepScoreCard(state: LastScored, is24: Boolean, onTrack: () -> Unit, onOpenNight: (Long) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val night = state.night
+    val zone = remember { java.time.ZoneId.systemDefault() }
+    Surface(shape = RoundedCornerShape(36.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                stringResource(R.string.sleepscore_title), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+            )
+            val gauge = Modifier.then(if (night != null) Modifier.clickable(role = Role.Button) { onOpenNight(night.sessionId) } else Modifier)
+            SleepScoreGauge(night?.score?.total, stringResource(R.string.sleepscore_last_night), gauge)
+            when {
+                night != null -> Text(nightTitle(night, zone, is24), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                state.loaded -> Text(
+                    stringResource(if (state.anyNight) R.string.sleepscore_none_recent else R.string.sleepscore_none_yet),
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+            }
+            Button(onClick = onTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Outlined.Hotel, null, Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.sleep_track_title), style = MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }
 

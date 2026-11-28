@@ -1,5 +1,6 @@
 package com.riyadm.wakenudge.ui.sleeptrack
 
+import com.riyadm.wakenudge.domain.sleep.score
 import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
@@ -244,6 +245,12 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                     item {
                         SectionCard(stringResource(R.string.sleeptrack_last_night)) {
                             Text(nightTitle(night, zone, is24), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            night.score?.let { score ->
+                                Text(
+                                    stringResource(R.string.sleepscore_row, score.total, stringResource(bandLabel(score.band))),
+                                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             NightNumbers(night)
                             if (night.summary.hasEstimate && night.summary.latencyMs != null) StageLegend(summary = night.summary)
                             FilledTonalButton(onClick = { nightOpen = night.sessionId }) { Text(stringResource(R.string.sleeptrack_view_night)) }

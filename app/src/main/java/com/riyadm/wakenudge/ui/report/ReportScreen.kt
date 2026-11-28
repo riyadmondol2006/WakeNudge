@@ -12,6 +12,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.riyadm.wakenudge.R
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Which part of the report is shown. */
 enum class ReportTab(val label: Int) { WAKE_UP(R.string.report_tab_wake), SLEEP(R.string.report_tab_sleep), HABITS(R.string.report_tab_habits) }
@@ -38,6 +41,10 @@ data class ReportNav(
 @Composable
 fun ReportScreen(nav: ReportNav, modifier: Modifier = Modifier) {
     var tab by rememberSaveable { mutableStateOf(ReportTab.WAKE_UP) }
+    val requested by ReportTabRequest.pending.collectAsState()
+    LaunchedEffect(requested) {
+        requested?.let { tab = it; ReportTabRequest.pending.value = null }
+    }
     Column(modifier.fillMaxSize().statusBarsPadding()) {
         Text(
             stringResource(R.string.report_title),
@@ -61,4 +68,9 @@ fun ReportScreen(nav: ReportNav, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Another screen's way to open the Report tab on a given section ("My sleep report" on the Sleep screen). */
+object ReportTabRequest {
+    val pending = MutableStateFlow<ReportTab?>(null)
 }

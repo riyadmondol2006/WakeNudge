@@ -502,6 +502,16 @@ Sharing copies one clip to `cache/sleep_share/`, deleted at the next clean-up or
 tuned on real nights, and two people or a pet in the bed, a soft mattress or a phone on the nightstand blur them; the snore
 detector can take a cough or a partner for snoring, which is what Listen is for.
 
+**The sleep score** (`domain/sleep/SleepScore.kt`) sums four parts of that estimate into 0 to 100: time asleep (40 points,
+full from 7 to 9 h, none at 4 h or less, 4 points lost per hour above 9 h down to 28), time to fall asleep (15, full at
+20 min or less, none at 60), awake after falling asleep (20, full at 20 min or less, none at 90) and the share of time in
+bed spent asleep (25, full at nine tenths, none at six tenths), each a straight line between its ends. Stages are left out:
+they are the least certain part. Bands: Great from 85, Good from 70, Fair from 50, else Poor. A night with no estimate, a
+short night or one with no sleep found gets no score; the week's average leaves those out. The Sleep screen shows the
+latest scored night of the last 7 days, so a nap after a night does not hide it; "My sleep report" opens the Report tab on
+Sleep through `ReportTabRequest`. The gauge's text grows with the font size only up to 1.3 times so it stays inside the
+ring; TalkBack reads the gauge as one sentence and each part with its points.
+
 **Sounds.** The eight alarm music tracks are synthesized by `tools/generate_tones.py` like the other bundled tones (no
 samples or third-party audio; Vorbis quality 3, bit-exact encoder flags and fixed seeds, so the same ffmpeg version
 regenerates identical files; `python3 tools/generate_tones.py app/src/main/res/raw --music-only` rebuilds only them, and

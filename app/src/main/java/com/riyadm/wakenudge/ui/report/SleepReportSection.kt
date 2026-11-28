@@ -1,5 +1,8 @@
 package com.riyadm.wakenudge.ui.report
 
+import com.riyadm.wakenudge.domain.sleep.SleepScore
+import com.riyadm.wakenudge.domain.sleep.score
+import com.riyadm.wakenudge.ui.sleeptrack.bandLabel
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +114,14 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
             }
         }
         item {
+            val avg = SleepScore.average(state.main.values)
+            StatTile(
+                stringResource(R.string.sleepscore_avg),
+                avg?.let { it.toString() + " · " + stringResource(bandLabel(SleepScore.bandOf(it))) } ?: stringResource(R.string.sleeptrack_none_value),
+                Modifier.fillMaxWidth(),
+            )
+        }
+        item {
             SectionCard(stringResource(R.string.sleeptrack_week_chart)) {
                 WeekStageBars(state.days, state.main, state.today)
                 StageLegend()
@@ -146,6 +157,12 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
                         Text(nightTitle(night, state.zone, is24), style = MaterialTheme.typography.titleSmall)
                         val asleep = if (night.summary.hasEstimate) TimeText.duration(night.summary.asleepMs) else none
                         Text(stringResource(R.string.sleeptrack_night_row, TimeText.duration(night.summary.inBedMs), asleep), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        night.score?.let { score ->
+                            Text(
+                                stringResource(R.string.sleepscore_row, score.total, stringResource(bandLabel(score.band))),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         if (night.short) Text(stringResource(R.string.sleeptrack_short), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
