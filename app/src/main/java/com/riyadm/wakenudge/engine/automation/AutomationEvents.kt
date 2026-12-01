@@ -10,7 +10,7 @@ import com.riyadm.wakenudge.engine.RingSession
 /**
  * The broadcasts automation apps (Tasker, MacroDroid, Home Assistant's companion app…) can react to, when the user switched
  * them on in Settings. The names are a public contract: they never change, whatever the build (the debug build's package
- * name does not leak into them). docs/features/automation-and-sleep-export.md lists them for users.
+ * name does not leak into them). docs/ARCHITECTURE.md lists them for users.
  */
 object AutomationContract {
     private const val ACTION = "com.riyadm.wakenudge.action."
