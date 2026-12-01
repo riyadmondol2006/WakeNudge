@@ -114,6 +114,7 @@ fun AlarmEditScreen(
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     var confirmNoMercy by remember { mutableStateOf(false) }
     val stepsLeft by viewModel.protectionStepsLeft.collectAsStateWithLifecycle()
+    val pictureBusy by viewModel.pictureBusy.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refreshProtection()
         onPauseOrDispose { }
@@ -125,6 +126,7 @@ fun AlarmEditScreen(
                     is EditNotice.Moved -> resources.getString(if (notice.to == Hardness.EASY) R.string.level_moved_easy else R.string.level_moved_normal)
                     is EditNotice.NeedsMission -> resources.getString(R.string.level_needs_mission, resources.getString(levelName(notice.level)))
                     EditNotice.MissionsSetAside -> resources.getString(R.string.level_easy_removes)
+                    EditNotice.PictureFailed -> resources.getString(R.string.extras_picture_failed)
                 },
                 withDismissAction = true,
             )
@@ -251,6 +253,15 @@ fun AlarmEditScreen(
                     options = CategoryOptions(missionSlots = missionSlots, protection = ProtectionLink(viewModel::isRehearsed, onOpenProtection), groups = groups),
                     vibrator = viewModel.vibrator, onChange = update,
                 )
+                item(key = "extras") {
+                    AlarmExtrasCard(
+                        alarm = alarm, enabled = enabled, pictures = viewModel.pictures, apps = viewModel.apps,
+                        pictureBusy = pictureBusy,
+                        onPicture = viewModel::choosePicture,
+                        onRemovePicture = viewModel::removePicture,
+                        onApp = viewModel::setAfterDismissApp,
+                    )
+                }
             }
         }
     }

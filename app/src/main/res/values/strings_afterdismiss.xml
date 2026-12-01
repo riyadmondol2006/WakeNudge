@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Picture and app (alarm editor, More options): a picture behind the ring screen, an app to open after dismissing. -->
+    <string name="extras_title">Picture and app</string>
+    <string name="extras_picture">Picture behind the alarm</string>
+    <string name="extras_picture_hint">Shown darkened behind the ring screen, so everything on it stays readable. Not used for timers.</string>
+    <string name="extras_picture_on">Picture</string>
+    <string name="extras_picture_missing">Picture missing</string>
+    <string name="extras_picture_missing_hint">The picture for this alarm is not on this phone. The alarm rings with the usual screen.</string>
+    <string name="extras_picture_choose">Choose a picture</string>
+    <string name="extras_picture_change">Change picture</string>
+    <string name="extras_picture_remove">Remove picture</string>
+    <string name="extras_picture_copying">Copying the picture…</string>
+    <string name="extras_picture_failed">That picture could not be used. Try another one.</string>
+    <string name="extras_picture_preview">The picture behind this alarm</string>
+
+    <string name="extras_app">Open an app when I dismiss it</string>
+    <string name="extras_app_hint">Opens once the alarm is dismissed on its screen. Not after a snooze, a timer or a test alarm.</string>
+    <string name="extras_app_opens">Opens %1$s</string>
+    <string name="extras_app_missing">App not installed</string>
+    <string name="extras_app_missing_hint">The app chosen for this alarm is not installed or cannot be opened, so nothing opens.</string>
+    <string name="extras_app_choose">Choose an app</string>
+    <string name="extras_app_change">Change app</string>
+    <string name="extras_app_remove">Remove app</string>
+
+    <!-- The app chooser -->
+    <string name="extras_apps_title">Choose an app</string>
+    <string name="extras_apps_search">Search apps</string>
+    <string name="extras_apps_none">No apps found</string>
+    <string name="extras_apps_loading">Loading apps</string>
+    <string name="extras_apps_close">Close</string>
+</resources>

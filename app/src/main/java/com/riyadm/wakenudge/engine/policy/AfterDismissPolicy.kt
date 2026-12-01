@@ -43,12 +43,16 @@ object AfterDismissPolicy {
 
         /** The ring screen is not in front any more, so Android would refuse to start another app from it. */
         data object NotInFront : Launch
+
+        /** Another alarm started ringing meanwhile: its screen comes first, and nothing is opened over it. */
+        data object AnotherRing : Launch
         data object Nothing : Launch
     }
 
     /** Whether to start [packageName] now. Only a visible ring screen may start another app; a background start is refused. */
-    fun launch(packageName: String?, launchable: Boolean, screenVisible: Boolean): Launch = when {
+    fun launch(packageName: String?, launchable: Boolean, screenVisible: Boolean, anotherRingOn: Boolean): Launch = when {
         packageName == null -> Launch.Nothing
+        anotherRingOn -> Launch.AnotherRing
         !launchable -> Launch.NotInstalled
         !screenVisible -> Launch.NotInFront
         else -> Launch.Open(packageName)
@@ -59,6 +63,7 @@ object AfterDismissPolicy {
         is Launch.Open -> "alarm $alarmId dismissed; opening its app"
         Launch.NotInstalled -> "alarm $alarmId dismissed; its app is not installed or cannot be opened"
         Launch.NotInFront -> "alarm $alarmId dismissed; its app was not opened because the ring screen was no longer in front"
+        Launch.AnotherRing -> "alarm $alarmId dismissed; its app was not opened because another alarm is ringing"
         Launch.Nothing -> null
     }
 }

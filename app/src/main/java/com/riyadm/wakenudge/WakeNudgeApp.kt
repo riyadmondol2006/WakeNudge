@@ -1,6 +1,7 @@
 package com.riyadm.wakenudge
 
 import android.app.Application
+import com.riyadm.wakenudge.data.extras.RingPictureJanitor
 import com.riyadm.wakenudge.di.AppScope
 import com.riyadm.wakenudge.engine.PerAlarmSettingsCopy
 import com.riyadm.wakenudge.engine.RingController
@@ -31,6 +32,7 @@ class WakeNudgeApp : Application() {
     @Inject @AppScope lateinit var appScope: CoroutineScope
     @Inject lateinit var torch: TorchFlasher
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var pictureJanitor: RingPictureJanitor
 
     override fun onCreate() {
         super.onCreate()
@@ -40,6 +42,8 @@ class WakeNudgeApp : Application() {
         notifier.ensureChannels()
         // Flashes the torch for an ignored alarm set to; it watches the ring, so nothing else has to call it.
         torch.start(appScope)
+        // Alarm pictures no alarm uses any more are removed, off the main thread and away from the ring.
+        runCatching { pictureJanitor.start(appScope) }
         // Missions read this without the settings at hand: the ring screen, the still-awake screen, the editor.
         appScope.launch {
             runCatching { settings.settings.collect { MissionAccessibility.noTimedMissions.value = it.noTimedMissions } }

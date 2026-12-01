@@ -41,10 +41,15 @@ class AfterDismissPolicyTest {
     }
 
     @Test fun `it is opened only from a screen in front, with an app that can still be started`() {
-        assertEquals(Launch.Open(app), AfterDismissPolicy.launch(app, launchable = true, screenVisible = true))
-        assertEquals(Launch.NotInstalled, AfterDismissPolicy.launch(app, launchable = false, screenVisible = true))
-        assertEquals(Launch.NotInFront, AfterDismissPolicy.launch(app, launchable = true, screenVisible = false))
-        assertEquals(Launch.Nothing, AfterDismissPolicy.launch(null, launchable = true, screenVisible = true))
+        assertEquals(Launch.Open(app), AfterDismissPolicy.launch(app, launchable = true, screenVisible = true, anotherRingOn = false))
+        assertEquals(Launch.NotInstalled, AfterDismissPolicy.launch(app, launchable = false, screenVisible = true, anotherRingOn = false))
+        assertEquals(Launch.NotInFront, AfterDismissPolicy.launch(app, launchable = true, screenVisible = false, anotherRingOn = false))
+        assertEquals(Launch.Nothing, AfterDismissPolicy.launch(null, launchable = true, screenVisible = true, anotherRingOn = false))
+    }
+
+    @Test fun `an alarm that starts ringing meanwhile keeps the screen, and the app is not opened over it`() {
+        assertEquals(Launch.AnotherRing, AfterDismissPolicy.launch(app, launchable = true, screenVisible = true, anotherRingOn = true))
+        assertEquals(true, AfterDismissPolicy.logMessage(Launch.AnotherRing, alarmId = 4)?.contains("another"))
     }
 
     @Test fun `what a missing app reports names no package`() {

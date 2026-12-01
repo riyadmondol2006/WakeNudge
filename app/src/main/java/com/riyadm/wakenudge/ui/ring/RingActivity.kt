@@ -16,10 +16,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.riyadm.wakenudge.data.extras.LaunchableApps
+import com.riyadm.wakenudge.data.extras.RingPictureStore
 import com.riyadm.wakenudge.domain.model.AppSettings
+import com.riyadm.wakenudge.domain.model.ThemeMode
+import com.riyadm.wakenudge.domain.repository.DiagnosticsLog
 import com.riyadm.wakenudge.domain.model.VolumeKeyAction
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.engine.RingController
@@ -27,6 +34,7 @@ import com.riyadm.wakenudge.engine.RingPhase
 import com.riyadm.wakenudge.engine.RingTarget
 import com.riyadm.wakenudge.engine.RingSessionStore
 import com.riyadm.wakenudge.core.TimeSource
+import com.riyadm.wakenudge.engine.policy.AfterDismissPolicy
 import com.riyadm.wakenudge.engine.policy.ResurfacePolicy
 import com.riyadm.wakenudge.engine.policy.RingPolicy
 import com.riyadm.wakenudge.engine.policy.RingProof
@@ -49,12 +57,21 @@ class RingActivity : ComponentActivity() {
     @Inject lateinit var store: RingSessionStore
     @Inject lateinit var settingsRepo: SettingsRepository
     @Inject lateinit var time: TimeSource
+    @Inject lateinit var pictures: RingPictureStore
+    @Inject lateinit var apps: LaunchableApps
+    @Inject lateinit var diagnostics: DiagnosticsLog
 
     @Volatile private var settings: AppSettings = AppSettings()
 
     /** Set just before a dismissal from this screen: whether a still-awake check follows. Read when the session ends. */
     @Volatile private var dismissing: Boolean? = null
     private val youreUp = mutableStateOf<Boolean?>(null)
+
+    /**
+     * Set just before a dismissal or the way out from this screen: the alarm and the app it opens once the ring is over
+     * ([AfterDismissPolicy]), or null. Cleared if the controller refused. Read when the session ends.
+     */
+    @Volatile private var openAfter: Pair<Long, String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +100,9 @@ class RingActivity : ComponentActivity() {
                             youreUp.value = checkFollows
                             kotlinx.coroutines.delay(YOURE_UP_MS)
                         }
+                        // The ring is over by now: the app is opened after it, never in its way.
+                        openAfter?.let { (alarmId, app) -> openAppAfterRing(alarmId, app) }
+                        openAfter = null
                         finishAndRemoveTask()
                     }
                     if (s != null) {
@@ -110,7 +130,20 @@ class RingActivity : ComponentActivity() {
         setContent {
             val s by settingsRepo.settings.collectAsState(initial = settings)
             val session by store.session.collectAsState()
-            WakeNudgeTheme(themeMode = s.themeMode, dynamicColor = s.dynamicColor, haptics = s.haptics) {
+            // The alarm's own picture, never for a timer or during the silent sunrise glow. The screen is drawn first without
+            // it; it is decoded off the main thread at screen size and shown when ready. A missing or broken file shows the
+            // usual screen.
+            val pictureName = session?.takeIf { !it.isTimer && it.phase == RingPhase.RINGING }?.alarm?.ringBackground
+            val picture by produceState<ImageBitmap?>(null, pictureName) {
+                value = null
+                if (pictureName != null) {
+                    val metrics = resources.displayMetrics
+                    value = pictures.load(pictureName, metrics.widthPixels, metrics.heightPixels)?.asImageBitmap()
+                }
+            }
+            // Over a picture the screen uses its dark colours, whose text the scrim keeps readable (RingScrim).
+            val themeMode = if (picture != null && s.themeMode != ThemeMode.AMOLED) ThemeMode.DARK else s.themeMode
+            WakeNudgeTheme(themeMode = themeMode, dynamicColor = s.dynamicColor, haptics = s.haptics) {
                 youreUp.value?.takeIf { session == null }?.let { YoureUp(checkFollows = it) }
                 // A permission dialog or settings screen a mission opens is the user's, not a reason to pull the alarm back.
                 CompositionLocalProvider(LocalExpectSystemDialog provides { store.expectSystemDialog(time.elapsedMillis() + ResurfacePolicy.SYSTEM_DIALOG_MS) }) {
@@ -124,15 +157,29 @@ class RingActivity : ComponentActivity() {
                             onDismiss = { proof ->
                                 lifecycleScope.launch {
                                     dismissing = current.alarm.wakeCheck.enabled && !current.isTest && !current.isTimer
-                                    if (!controller.dismiss(RingTarget.of(current), proof)) dismissing = null
+                                    noteOpenAfter(current, AfterDismissPolicy.Ending.DISMISSED)
+                                    if (!controller.dismiss(RingTarget.of(current), proof)) {
+                                        dismissing = null
+                                        openAfter = null
+                                    }
                                 }
                             },
-                            onEmergencyStop = { proof -> lifecycleScope.launch { controller.emergencyStop(RingTarget.of(current), proof) } },
+                            onEmergencyStop = { proof ->
+                                lifecycleScope.launch {
+                                    noteOpenAfter(current, AfterDismissPolicy.Ending.WAY_OUT)
+                                    if (!controller.emergencyStop(RingTarget.of(current), proof)) openAfter = null
+                                }
+                            },
                             onAddMinute = { lifecycleScope.launch { controller.addMinuteToRingingTimer() } },
                             onHide = { finish() },
                             onInteraction = controller::noteInteraction,
                             onMissionProgress = controller::noteMissionDone,
-                            onWayOut = { proof -> lifecycleScope.launch { controller.wayOut(RingTarget.of(current), proof) } },
+                            onWayOut = { proof ->
+                                lifecycleScope.launch {
+                                    noteOpenAfter(current, AfterDismissPolicy.Ending.WAY_OUT)
+                                    if (!controller.wayOut(RingTarget.of(current), proof)) openAfter = null
+                                }
+                            },
                             onWayOutStep = controller::noteWayOutStep,
                             onEmergencyCall = { emergencyCall(this, controller, RingTarget.of(current)) },
                             onFallbackUsed = controller::noteFallbackUsed,
@@ -142,10 +189,41 @@ class RingActivity : ComponentActivity() {
                         missionContent = { missions, onInteraction, onProgress, onComplete, first ->
                             RingMissionContent(missions, onInteraction, onProgress, onComplete, first)
                         },
+                        picture = picture,
                     )
                 }
                 }
             }
+        }
+    }
+
+    /** Remembers the app this ring opens if it ends [ending] now; set before the controller is asked, as [dismissing] is. */
+    private fun noteOpenAfter(session: com.riyadm.wakenudge.engine.RingSession, ending: AfterDismissPolicy.Ending) {
+        openAfter = AfterDismissPolicy.appToOpen(session.kind, ending, session.alarm.afterDismissApp)?.let { session.alarm.id to it }
+    }
+
+    /**
+     * "Open an app when I dismiss it". This screen is still in front, which is what lets Android start another app from
+     * here. Anything in the way (the app gone or disabled, the screen left, another alarm ringing, Android refusing) means
+     * nothing is opened, and the diagnostics say why. On a locked phone the app opens behind the lock screen.
+     */
+    private fun openAppAfterRing(alarmId: Long, app: String) {
+        try {
+            val intent = apps.launchIntent(app)
+            val decision = AfterDismissPolicy.launch(
+                app,
+                launchable = intent != null,
+                screenVisible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+                anotherRingOn = store.current != null,
+            )
+            AfterDismissPolicy.logMessage(decision, alarmId)?.let {
+                if (decision is AfterDismissPolicy.Launch.Open) diagnostics.info("Ring", it) else diagnostics.warn("Ring", it)
+            }
+            if (decision is AfterDismissPolicy.Launch.Open && intent != null) {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        } catch (t: Throwable) {
+            diagnostics.warn("Ring", "alarm $alarmId dismissed; Android refused to open its app: ${t.javaClass.simpleName}")
         }
     }
 
@@ -286,7 +364,10 @@ class RingActivity : ComponentActivity() {
                 true
             }
             VolumeKeyAction.DISMISS -> {
-                lifecycleScope.launch { controller.dismiss(RingTarget.of(session)) }
+                lifecycleScope.launch {
+                    noteOpenAfter(session, AfterDismissPolicy.Ending.DISMISSED)
+                    if (!controller.dismiss(RingTarget.of(session))) openAfter = null
+                }
                 true
             }
         }

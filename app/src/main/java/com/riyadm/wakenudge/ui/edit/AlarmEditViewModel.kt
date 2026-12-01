@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.riyadm.wakenudge.core.TimeSource
 import com.riyadm.wakenudge.core.WakeJson
+import com.riyadm.wakenudge.data.extras.LaunchableApps
+import com.riyadm.wakenudge.data.extras.RingPictureStore
+import com.riyadm.wakenudge.di.AppScope
+import kotlinx.coroutines.CoroutineScope
 import com.riyadm.wakenudge.domain.model.Alarm
 import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AppSettings
@@ -67,6 +71,9 @@ sealed interface EditNotice {
     data class Moved(val to: Hardness) : EditNotice
     data class NeedsMission(val level: Hardness) : EditNotice
     data object MissionsSetAside : EditNotice
+
+    /** The picture chosen for the ring screen could not be read or copied. */
+    data object PictureFailed : EditNotice
 }
 
 sealed interface SaveOutcome {
@@ -98,6 +105,11 @@ class AlarmEditViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val health: HealthChecker,
     private val admin: DeviceAdmin,
+    /** The alarms' pictures, also read by the editor for the preview. */
+    val pictures: RingPictureStore,
+    /** The apps that can be opened after a dismissal, also read by the editor for names and icons. */
+    val apps: LaunchableApps,
+    @AppScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val route = handle.toRoute<AlarmEditRoute>()
@@ -223,6 +235,47 @@ class AlarmEditViewModel @Inject constructor(
 
     private val notices = Channel<EditNotice>(Channel.BUFFERED)
 
+    private val _pictureBusy = MutableStateFlow(false)
+
+    /** A chosen picture is being copied in. */
+    val pictureBusy: StateFlow<Boolean> = _pictureBusy.asStateFlow()
+
+    /** Copies made in this editor and not saved yet: removed again when replaced, or when the editor closes without saving. */
+    private val unsavedPictures = mutableSetOf<String>()
+
+    /** "Picture behind the alarm": copies the picture from the system photo picker and puts it on the draft. */
+    fun choosePicture(uri: android.net.Uri) {
+        if (_state.value.readOnly || _pictureBusy.value) return
+        _pictureBusy.value = true
+        viewModelScope.launch {
+            val name = try { pictures.import(uri) } finally { _pictureBusy.value = false }
+            if (name == null) {
+                notices.trySend(EditNotice.PictureFailed)
+                return@launch
+            }
+            val previous = _state.value.draft.ringBackground
+            unsavedPictures += name
+            update { it.copy(ringBackground = name) }
+            if (_state.value.draft.ringBackground != name) forgetUnsaved(name) else if (previous != null) forgetUnsaved(previous)
+        }
+    }
+
+    fun removePicture() {
+        val previous = _state.value.draft.ringBackground ?: return
+        update { it.copy(ringBackground = null) }
+        if (_state.value.draft.ringBackground == null) forgetUnsaved(previous)
+    }
+
+    /** "Open an app when I dismiss it": [packageName], or null for none. */
+    fun setAfterDismissApp(packageName: String?) {
+        update { it.copy(afterDismissApp = packageName?.takeIf { p -> com.riyadm.wakenudge.domain.model.AppPackages.isValid(p) }) }
+    }
+
+    /** Deletes [name] if this editor made it and it was never saved; a saved picture is left to [RingPictureStore.deleteIfUnused]. */
+    private fun forgetUnsaved(name: String) {
+        if (unsavedPictures.remove(name)) appScope.launch { pictures.discard(name) }
+    }
+
     /** What the level rules did or refused, to be said on screen. */
     val editNotices: Flow<EditNotice> = notices.receiveAsFlow()
 
@@ -310,6 +363,7 @@ class AlarmEditViewModel @Inject constructor(
                     finished = true
                     saved = checked.copy(id = result.value)
                     handle.remove<String>(KEY_DRAFT)
+                    settlePictures(kept = checked.ringBackground, replaced = current?.ringBackground)
                     SaveOutcome.Saved
                 }
                 ActionResult.NotFound -> SaveOutcome.Gone
@@ -333,6 +387,8 @@ class AlarmEditViewModel @Inject constructor(
                 }
                 else -> {
                     if (r is ActionResult.Done) stored?.let(deletedRelay::post)
+                    // The deleted alarm's own picture stays for Undo; RingPictureJanitor removes it once that is over.
+                    settlePictures(kept = null, replaced = null)
                     finished = true
                     handle.remove<String>(KEY_DRAFT)
                     SaveOutcome.Saved
@@ -343,9 +399,21 @@ class AlarmEditViewModel @Inject constructor(
         }
     }
 
+    /** After a save or a delete: copies made here and not kept go, and so does a picture the save replaced, unless shared. */
+    private fun settlePictures(kept: String?, replaced: String?) {
+        val unused = unsavedPictures - setOfNotNull(kept)
+        unsavedPictures.clear()
+        appScope.launch {
+            unused.forEach { pictures.discard(it) }
+            if (replaced != null && replaced != kept) pictures.deleteIfUnused(replaced)
+        }
+    }
+
     override fun onCleared() {
         soundPreviewer.stop()
         vibrator.stop()
+        // Left without saving: the copies made here were never used.
+        if (!finished) settlePictures(kept = null, replaced = null)
     }
 
     private companion object {

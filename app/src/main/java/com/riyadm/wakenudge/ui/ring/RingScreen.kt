@@ -127,6 +127,8 @@ fun RingScreen(
     actions: RingActions,
     missionContent: @Composable (missions: List<MissionConfig>, onInteraction: () -> Unit, onProgress: (Int) -> Unit, onComplete: () -> Unit, firstMission: Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The alarm's own picture, once decoded; the host draws the screen in its dark colours while there is one. */
+    picture: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     var mode by rememberSaveable { mutableStateOf(RingMode.Home) }
     val scheme = MaterialTheme.colorScheme
@@ -183,6 +185,7 @@ fun RingScreen(
                 .clip(PolygonShape(Blobs.Sunny))
                 .background((if (session.intensified) scheme.error else scheme.primary).copy(alpha = 0.10f + 0.08f * glow)),
         )
+        RingPictureBackdrop(picture, session.intensified, reduceMotion)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth > maxHeight && maxWidth > 600.dp
             val viewport = maxHeight
