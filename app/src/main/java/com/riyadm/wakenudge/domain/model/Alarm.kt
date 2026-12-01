@@ -34,6 +34,10 @@ data class Alarm(
     val ignoreVacation: Boolean = false,
     val upcomingNoticeMinutes: Int = 0,
     val deleteAfterUse: Boolean = false,
+    /** The package of an app to open once this alarm is dismissed, or null. Only opened after a real dismissal. */
+    val afterDismissApp: String? = null,
+    /** File name of this alarm's own picture behind the ring screen, inside [RingBackgrounds.DIR], or null. */
+    val ringBackground: String? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
@@ -73,3 +77,20 @@ data class AlarmGroup(
     val accent: Int = 0,
     val sortOrder: Int = 0,
 )
+
+/** Where alarm pictures live and which names are allowed, shared by the editor, the ring screen and backups. */
+object RingBackgrounds {
+    /** Inside the app's private files; never in a backup, which carries only the name. */
+    const val DIR = "ring_backgrounds"
+    private val NAME = Regex("^[A-Za-z0-9_-]{1,64}\\.(jpg|png|webp)$")
+
+    fun isValidName(name: String?): Boolean = name != null && NAME.matches(name)
+}
+
+/** What a package name may look like, so a stored or restored value can never be anything else. */
+object AppPackages {
+    private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+    const val MAX_LENGTH = 200
+
+    fun isValid(name: String?): Boolean = name != null && name.length <= MAX_LENGTH && PACKAGE.matches(name)
+}

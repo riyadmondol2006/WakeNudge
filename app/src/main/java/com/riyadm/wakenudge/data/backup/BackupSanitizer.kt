@@ -4,6 +4,8 @@ import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.domain.model.Alarm
 import com.riyadm.wakenudge.domain.model.AlarmEvent
 import com.riyadm.wakenudge.domain.model.AlarmGroup
+import com.riyadm.wakenudge.domain.model.AppPackages
+import com.riyadm.wakenudge.domain.model.RingBackgrounds
 import com.riyadm.wakenudge.domain.model.AlarmOutcome
 import com.riyadm.wakenudge.domain.model.AlarmDefaults
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
@@ -208,6 +210,10 @@ object BackupSanitizer {
                 snoozeMissions = missions(label, a, a.snoozeMissions),
                 skipEpochDay = epochDay(a.skipEpochDay),
                 upcomingNoticeMinutes = int(a.upcomingNoticeMinutes, 0..720),
+                // A backup never carries the picture itself, and an app may not be installed here: both are only names,
+                // kept when they are well formed, and the ring screen and the launcher cope with them being missing.
+                afterDismissApp = a.afterDismissApp?.takeIf { AppPackages.isValid(it) }.also { if (a.afterDismissApp != null && it == null) clamped++ },
+                ringBackground = a.ringBackground?.takeIf { RingBackgrounds.isValidName(it) }.also { if (a.ringBackground != null && it == null) clamped++ },
                 createdAt = long(a.createdAt, 0L..Long.MAX_VALUE),
                 updatedAt = long(a.updatedAt, 0L..Long.MAX_VALUE),
             )

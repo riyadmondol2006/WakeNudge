@@ -31,6 +31,30 @@ class BackupSanitizerTest {
         assertTrue(result.warnings.toString(), result.warnings.isEmpty())
     }
 
+    @Test fun `an app to open and a picture are kept when well formed and dropped when not`() {
+        val good = Alarm(id = 1, afterDismissApp = "org.example.news", ringBackground = "a1b2_c3.jpg")
+        val bad = listOf(
+            Alarm(id = 2, afterDismissApp = "../../etc", ringBackground = "../../shared_prefs/x.xml"),
+            Alarm(id = 3, afterDismissApp = "nodots", ringBackground = "photo.gif"),
+            Alarm(id = 4, afterDismissApp = "a." + "b".repeat(300), ringBackground = "/abs/path.jpg"),
+        )
+        val out = sanitize(BackupFile(alarms = listOf(good) + bad)).file.alarms
+        assertEquals("org.example.news", out[0].afterDismissApp)
+        assertEquals("a1b2_c3.jpg", out[0].ringBackground)
+        out.drop(1).forEach {
+            assertEquals(null, it.afterDismissApp)
+            assertEquals(null, it.ringBackground)
+        }
+    }
+
+    @Test fun `an old backup without an app or a picture restores with neither`() {
+        val json = """{"version":1,"alarms":[{"id":1,"hour":7,"minute":0}]}"""
+        val file = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(BackupFile.serializer(), json)
+        val a = sanitize(file).file.alarms.single()
+        assertEquals(null, a.afterDismissApp)
+        assertEquals(null, a.ringBackground)
+    }
+
     @Test fun `sanitising twice changes nothing more`() {
         val messy = BackupFile(
             alarms = listOf(

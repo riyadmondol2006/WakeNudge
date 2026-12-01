@@ -59,6 +59,8 @@ data class AlarmEntity(
     val ignoreVacation: Boolean,
     val upcomingNoticeMinutes: Int,
     val deleteAfterUse: Boolean,
+    val afterDismissApp: String? = null,
+    val ringBackground: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -71,6 +73,7 @@ fun AlarmEntity.toDomain() = Alarm(
     missions = decodeMissions(missionsJson), snoozeMissions = decodeMissions(snoozeMissionsJson),
     skipEpochDay = skipEpochDay, respectExceptions = respectExceptions, ignoreVacation = ignoreVacation,
     upcomingNoticeMinutes = upcomingNoticeMinutes, deleteAfterUse = deleteAfterUse,
+    afterDismissApp = afterDismissApp, ringBackground = ringBackground,
     createdAt = createdAt, updatedAt = updatedAt,
 )
 
@@ -82,6 +85,7 @@ fun Alarm.toEntity() = AlarmEntity(
     missionsJson = encodeMissions(missions), snoozeMissionsJson = encodeMissions(snoozeMissions),
     skipEpochDay = skipEpochDay, respectExceptions = respectExceptions, ignoreVacation = ignoreVacation,
     upcomingNoticeMinutes = upcomingNoticeMinutes, deleteAfterUse = deleteAfterUse,
+    afterDismissApp = afterDismissApp, ringBackground = ringBackground,
     createdAt = createdAt, updatedAt = updatedAt,
 )
 

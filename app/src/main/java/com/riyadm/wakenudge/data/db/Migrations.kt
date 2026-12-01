@@ -71,5 +71,17 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5)
+    /** An app to open after dismissing and a picture behind the ring screen, per alarm. Both empty for every alarm. */
+    internal val V5_TO_V6_STATEMENTS: List<String> = listOf(
+        "ALTER TABLE alarms ADD COLUMN afterDismissApp TEXT",
+        "ALTER TABLE alarms ADD COLUMN ringBackground TEXT",
+    )
+
+    val V5_TO_V6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            V5_TO_V6_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6)
 }

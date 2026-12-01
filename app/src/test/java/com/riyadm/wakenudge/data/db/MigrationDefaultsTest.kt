@@ -81,6 +81,18 @@ class MigrationDefaultsTest {
         assertEquals(sqlOf(model.wayOutRemoved), v5["ao_wayOutRemoved"])
     }
 
+    @Test fun `version 6 adds two empty alarm columns and nothing else`() {
+        val v6 = Migrations.V5_TO_V6_STATEMENTS.map { statement ->
+            Regex("ALTER TABLE alarms ADD COLUMN (\\w+) TEXT").matchEntire(statement)?.groupValues?.get(1) ?: error("not a nullable column: $statement")
+        }.toSet()
+        assertEquals(setOf("afterDismissApp", "ringBackground"), v6)
+        assertEquals(columns(6, "alarms") - columns(5, "alarms"), v6)
+        assertEquals("history gains nothing", columns(5, "alarm_events"), columns(6, "alarm_events"))
+        val model = com.riyadm.wakenudge.domain.model.Alarm()
+        assertEquals("a new alarm opens no app", null, model.afterDismissApp)
+        assertEquals("a new alarm has no picture", null, model.ringBackground)
+    }
+
     @Test fun `only a strict alarm has anything changed by the migration`() {
         val writes = Migrations.V3_TO_V4_STATEMENTS.filter { !it.startsWith("ALTER TABLE") }
         assertEquals(listOf("UPDATE alarms SET ao_wayOutDelayMinutes = 3 WHERE ao_emergencyStopEnabled = 0"), writes)

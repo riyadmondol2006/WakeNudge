@@ -15,7 +15,7 @@ import androidx.room.TypeConverters
         WakeCheckEntity::class,
         DiagnosticEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

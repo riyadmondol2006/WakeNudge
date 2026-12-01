@@ -9,6 +9,7 @@ import com.riyadm.wakenudge.data.db.WakeNudgeDatabase
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -179,6 +180,29 @@ class DatabaseMigrationTest {
             assertEquals(3, c.getInt(3)); assertEquals(720, c.getInt(4))
             assertEquals("no alarm is made stricter by the update", 3, c.getInt(5))
             assertEquals(0, c.getInt(6)); assertEquals(0, c.getInt(7))
+        }
+        db.close()
+    }
+
+    @Test fun version5To6KeepsEveryAlarmWithNoAppAndNoPicture() {
+        helper.createDatabase(TEST_DB, 5).apply {
+            insertAlarm(mapOf("id" to 1, "label" to "Plain", "hour" to 7, "minute" to 30, "ao_emergencyStopEnabled" to 1))
+            insertAlarm(mapOf("id" to 2, "label" to "Strict", "hour" to 6, "minute" to 0, "ao_emergencyStopEnabled" to 0, "ao_maxResumes" to 5))
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 6, true, *Migrations.ALL)
+
+        db.query("SELECT label, hour, minute, ao_maxResumes, afterDismissApp, ringBackground FROM alarms ORDER BY id").use { c ->
+            assertEquals("every alarm is kept", 2, c.count)
+            c.moveToFirst()
+            assertEquals("Plain", c.getString(0))
+            assertEquals(7, c.getInt(1)); assertEquals(30, c.getInt(2))
+            assertTrue(c.isNull(4)); assertTrue(c.isNull(5))
+            c.moveToNext()
+            assertEquals("Strict", c.getString(0))
+            assertEquals(5, c.getInt(3))
+            assertTrue(c.isNull(4)); assertTrue(c.isNull(5))
         }
         db.close()
     }
