@@ -36,6 +36,21 @@ object RingScrim {
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
+    /**
+     * The colour to draw text and outlines in, straight on the scrim, when the screen would otherwise use [candidate].
+     * Without a picture the ring screen picks dark or light content from its gradient; over a picture that gradient is
+     * hidden, so [candidate] is kept only when it reaches AA ([MIN_CONTRAST]) on every background the scrim can make
+     * (over a black or a white picture, plain or intensified). Otherwise white, which always does.
+     */
+    fun readableOverPicture(candidate: Int): Int {
+        val backgrounds = listOf(PLAIN, INTENSIFIED).flatMap { scrim -> listOf(over(scrim, ALPHA, WHITE), over(scrim, ALPHA, BLACK)) }
+        return if (backgrounds.all { contrast(candidate, it) >= MIN_CONTRAST }) candidate else WHITE
+    }
+
+    const val MIN_CONTRAST = 4.5
+    private const val WHITE: Int = 0xFFFFFFFF.toInt()
+    private const val BLACK: Int = 0xFF000000.toInt()
+
     private fun luminance(color: Int): Double {
         fun lin(c: Int): Double {
             val s = c / 255.0

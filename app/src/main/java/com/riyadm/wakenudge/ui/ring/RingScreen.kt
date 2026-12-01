@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -166,7 +167,9 @@ fun RingScreen(
         tween(1200), label = "ringBottom",
     )
     // The gradient's lower end can be light or dark depending on the wallpaper palette; pick readable text for it.
-    val onBottom = if (bottom.luminance() > 0.5f) scheme.onTertiaryContainer else scheme.onPrimaryContainer
+    // Over the alarm's own picture the gradient is hidden under a dark scrim, so the choice must hold there instead.
+    val onGradient = if (bottom.luminance() > 0.5f) scheme.onTertiaryContainer else scheme.onPrimaryContainer
+    val onBottom = if (picture != null) Color(com.riyadm.wakenudge.domain.extras.RingScrim.readableOverPicture(onGradient.toArgb())) else onGradient
     val pulse = rememberInfiniteTransition(label = "ring-pulse")
     val spin by pulse.animateFloat(0f, 360f, infiniteRepeatable(tween(50_000, easing = LinearEasing), RepeatMode.Restart), label = "spin")
     val breathe by pulse.animateFloat(

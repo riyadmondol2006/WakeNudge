@@ -55,6 +55,24 @@ class RingScrimTest {
         }
     }
 
+    @Test fun `a dark content colour chosen for a light gradient becomes readable over a picture`() {
+        // Seen on a Pixel 6: the gradient's lower end was light, so the controls under it were drawn in a dark brown
+        // (onTertiaryContainer); over a picture that brown sat on the near-black scrim.
+        val darkBrown = 0xFF390C00.toInt()
+        val lightPink = 0xFFFFDAD5.toInt()
+        for (scrim in listOf(RingScrim.PLAIN, RingScrim.INTENSIFIED)) {
+            for (picture in listOf(white, 0xFF000000.toInt(), 0xFF7F7F7F.toInt())) {
+                val behind = RingScrim.over(scrim, RingScrim.ALPHA, picture)
+                for (candidate in listOf(darkBrown, lightPink, 0xFF6B4A1A.toInt())) {
+                    val shown = RingScrim.readableOverPicture(candidate)
+                    assertTrue("${Integer.toHexString(candidate)} over ${Integer.toHexString(behind)}", RingScrim.contrast(shown, behind) >= 4.5)
+                }
+            }
+        }
+        assertEquals("a colour that is already readable is kept", lightPink, RingScrim.readableOverPicture(lightPink))
+        assertEquals(0xFFFFFFFF.toInt(), RingScrim.readableOverPicture(darkBrown))
+    }
+
     @Test fun `the scrim still lets the picture show`() {
         assertTrue(RingScrim.ALPHA <= 0.85f)
     }
