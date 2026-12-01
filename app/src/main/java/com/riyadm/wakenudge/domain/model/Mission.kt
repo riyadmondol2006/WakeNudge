@@ -19,6 +19,8 @@ enum class MissionType(val defaultCount: Int, val needsSetup: Boolean) {
     PHOTO(defaultCount = 1, needsSetup = true),
     /** Rounds of tapping only the shape asked for. Appended: the order of these is what older files and rows hold. */
     FOCUS_TAP(defaultCount = 3, needsSetup = false),
+    /** Make the room bright for a few seconds; the level sets how bright and how long, so the count is always 1. Appended too. */
+    LIGHT(defaultCount = 1, needsSetup = false),
 }
 
 /** Sub-games of the puzzle mission, stored in [MissionConfig.params] under [MissionConfig.PARAM_PUZZLE]. */

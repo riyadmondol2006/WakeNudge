@@ -47,6 +47,14 @@ class BackupSanitizerTest {
         }
     }
 
+    @Test fun `a light mission restores with its level, and always as one go`() {
+        val light = com.riyadm.wakenudge.domain.model.MissionConfig(
+            com.riyadm.wakenudge.domain.model.MissionType.LIGHT, com.riyadm.wakenudge.domain.model.Difficulty.HARD, count = 40,
+        )
+        val restored = sanitize(BackupFile(alarms = listOf(Alarm(id = 1, missions = listOf(light))))).file.alarms.single().missions.single()
+        assertEquals(light.copy(count = 1), restored)
+    }
+
     @Test fun `an old backup without an app or a picture restores with neither`() {
         val json = """{"version":1,"alarms":[{"id":1,"hour":7,"minute":0}]}"""
         val file = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(BackupFile.serializer(), json)

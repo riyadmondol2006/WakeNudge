@@ -22,7 +22,8 @@ class MissionInfoTest {
         for (t in listOf(MissionType.SHAKE, MissionType.STEPS, MissionType.SQUATS, MissionType.FOCUS_TAP, MissionType.MEMORY)) {
             org.junit.Assert.assertFalse("$t is hidden", t in offered)
         }
-        for (t in listOf(MissionType.QR_BARCODE, MissionType.NFC, MissionType.MATH, MissionType.TYPING, MissionType.PUZZLE, MissionType.PHOTO)) {
+        // Turning on a light is neither timed nor done with the phone moved: it stays.
+        for (t in listOf(MissionType.QR_BARCODE, MissionType.NFC, MissionType.MATH, MissionType.TYPING, MissionType.PUZZLE, MissionType.PHOTO, MissionType.LIGHT)) {
             org.junit.Assert.assertTrue("$t is offered", t in offered)
         }
         assertEquals("the order stays", all.filter { it in offered }, offered)
@@ -56,11 +57,20 @@ class MissionInfoTest {
     @Test fun `camera missions require the camera permission and the others do not`() {
         assertEquals(Manifest.permission.CAMERA, MissionInfo.requiredPermission(MissionType.QR_BARCODE))
         assertEquals(Manifest.permission.CAMERA, MissionInfo.requiredPermission(MissionType.PHOTO))
-        for (type in listOf(MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.NFC, MissionType.SHAKE, MissionType.SQUATS, MissionType.PUZZLE)) {
+        for (type in listOf(MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.NFC, MissionType.SHAKE, MissionType.SQUATS, MissionType.PUZZLE, MissionType.LIGHT)) {
             assertNull("$type", MissionInfo.requiredPermission(type))
         }
         // Steps need activity recognition only on Android 10+; the unit-test SDK level is below that.
         MissionInfo.requiredPermission(MissionType.STEPS).let { assertTrue(it == null || it == Manifest.permission.ACTIVITY_RECOGNITION) }
+    }
+
+    @Test fun `the light mission needs no setup and no permission, says what it needs, and is one go`() {
+        val light = MissionConfig(MissionType.LIGHT)
+        assertTrue(light.isConfigured)
+        assertEquals(1, light.count)
+        assertNotNull(MissionInfo.noteRes(MissionType.LIGHT))
+        assertNotEquals(MissionInfo.unsupportedReasonRes(MissionType.SHAKE), MissionInfo.unsupportedReasonRes(MissionType.LIGHT))
+        assertFalse(MissionType.LIGHT in MissionInfo.PHYSICAL || MissionType.LIGHT in MissionInfo.TIMED)
     }
 
     @Test fun `missions that need setup are exactly the ones with a registered target`() {

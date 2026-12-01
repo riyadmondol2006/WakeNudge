@@ -157,8 +157,13 @@ class MissionPickerTest {
         for (type in listOf(MissionType.QR_BARCODE, MissionType.MATH, MissionType.PHOTO, MissionType.STEPS)) assertTrue(type.name, MissionInfo.noteRes(type) != null)
     }
 
-    @Test fun `Focus Tap appends to the list, so what older files and rows hold keeps its meaning`() {
-        assertEquals(MissionType.entries.last(), MissionType.FOCUS_TAP)
-        assertEquals(11, MissionType.entries.size)
+    @Test fun `new missions append to the list, so what older files and rows hold keeps its meaning`() {
+        assertEquals(
+            listOf(
+                MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.QR_BARCODE, MissionType.NFC, MissionType.SHAKE,
+                MissionType.STEPS, MissionType.SQUATS, MissionType.PUZZLE, MissionType.PHOTO, MissionType.FOCUS_TAP, MissionType.LIGHT,
+            ),
+            MissionType.entries,
+        )
     }
 }

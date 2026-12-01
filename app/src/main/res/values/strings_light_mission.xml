@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "Turn on the light" mission. -->
+<resources>
+    <string name="mission_light_title">Turn on the light</string>
+    <string name="mission_light_desc">Make the room bright and keep it bright for a few seconds.</string>
+    <string name="mission_light_note">Works best when the switch is away from your bed. A lamp you can reach from bed makes it easy.</string>
+    <string name="mission_light_unsupported">This phone has no light sensor, so this mission cannot be used here.</string>
+
+    <string name="mission_light_prompt">Turn on the lights</string>
+    <string name="mission_light_hint_dark">Switch on a light or open the curtains, with the screen facing the light.</string>
+    <string name="mission_light_hint_lit">The room was already lit, so make it brighter: turn on another light, or hold the screen up to one.</string>
+
+    <string name="mission_light_status_measuring">Checking the light…</string>
+    <string name="mission_light_status_dark">Too dark</string>
+    <plurals name="mission_light_status_bright">
+        <item quantity="one">Bright enough. Keep it bright for %d more second.</item>
+        <item quantity="other">Bright enough. Keep it bright for %d more seconds.</item>
+    </plurals>
+    <string name="mission_light_status_done">Bright enough. Done.</string>
+
+    <!-- The numbers under the meter. -->
+    <plurals name="mission_light_reading">
+        <item quantity="one">%1$d of %2$d lux</item>
+        <item quantity="other">%1$d of %2$d lux</item>
+    </plurals>
+    <!-- Spoken for the meter: the light as a share of what is needed, in steps of ten. -->
+    <plurals name="mission_light_meter_description">
+        <item quantity="one">Light meter: %1$d percent of what is needed</item>
+        <item quantity="other">Light meter: %1$d percent of what is needed</item>
+    </plurals>
+
+    <string name="mission_light_silent_title">The light sensor isn\'t answering</string>
+    <string name="mission_light_silent_body">The phone\'s light sensor stopped reporting, so this mission cannot be done right now.</string>
+    <string name="mission_light_backup_why">The phone\'s light sensor isn\'t reporting anything.</string>
+
+    <!-- What each level asks for, under the level chips in the alarm editor. -->
+    <string name="mission_light_level_easy">About 30 lux for 2 seconds. A bedside lamp is enough.</string>
+    <string name="mission_light_level_medium">About 80 lux for 3 seconds. A room light, or a lamp held close.</string>
+    <string name="mission_light_level_hard">About 150 lux for 5 seconds. The main light of the room.</string>
+    <string name="mission_light_level_lit_room">If the room is already lit when the mission opens, it must get twice as bright.</string>
+</resources>

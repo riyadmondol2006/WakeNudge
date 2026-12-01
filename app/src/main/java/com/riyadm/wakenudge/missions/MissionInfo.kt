@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Psychology
@@ -45,6 +46,7 @@ object MissionInfo {
         MissionType.PUZZLE -> R.string.mission_title_puzzle
         MissionType.PHOTO -> R.string.mission_title_photo
         MissionType.FOCUS_TAP -> R.string.mission_title_focus
+        MissionType.LIGHT -> R.string.mission_light_title
     }
 
     @StringRes
@@ -60,6 +62,7 @@ object MissionInfo {
         MissionType.PUZZLE -> R.string.mission_desc_puzzle
         MissionType.PHOTO -> R.string.mission_desc_photo
         MissionType.FOCUS_TAP -> R.string.mission_desc_focus
+        MissionType.LIGHT -> R.string.mission_light_desc
     }
 
     fun icon(type: MissionType): ImageVector = when (type) {
@@ -74,6 +77,7 @@ object MissionInfo {
         MissionType.PUZZLE -> Icons.Filled.Extension
         MissionType.PHOTO -> Icons.Filled.PhotoCamera
         MissionType.FOCUS_TAP -> Icons.Filled.TouchApp
+        MissionType.LIGHT -> Icons.Filled.Lightbulb
     }
 
     /**
@@ -94,6 +98,7 @@ object MissionInfo {
         MissionType.SHAKE, MissionType.SQUATS -> context.hasSensor(Sensor.TYPE_ACCELEROMETER)
         MissionType.STEPS -> context.hasSensor(Sensor.TYPE_STEP_COUNTER) || context.hasSensor(Sensor.TYPE_STEP_DETECTOR) ||
             context.hasSensor(Sensor.TYPE_ACCELEROMETER)
+        MissionType.LIGHT -> context.hasSensor(Sensor.TYPE_LIGHT)
     }
 
     /**
@@ -102,7 +107,7 @@ object MissionInfo {
      */
     val pickerOrder: List<MissionType> = listOf(
         MissionType.QR_BARCODE, MissionType.NFC, MissionType.FOCUS_TAP, MissionType.MEMORY, MissionType.PUZZLE, MissionType.TYPING,
-        MissionType.MATH, MissionType.PHOTO, MissionType.STEPS, MissionType.SQUATS, MissionType.SHAKE,
+        MissionType.MATH, MissionType.LIGHT, MissionType.PHOTO, MissionType.STEPS, MissionType.SQUATS, MissionType.SHAKE,
     )
 
     /** Missions that need the phone moved with the body. */
@@ -122,6 +127,7 @@ object MissionInfo {
         MissionType.MATH -> R.string.mission_note_math
         MissionType.PHOTO -> R.string.mission_note_photo
         MissionType.STEPS -> R.string.mission_note_steps
+        MissionType.LIGHT -> R.string.mission_light_note
         else -> null
     }
 
@@ -130,6 +136,7 @@ object MissionInfo {
         MissionType.QR_BARCODE, MissionType.PHOTO -> R.string.mission_unsupported_camera
         MissionType.NFC -> R.string.mission_unsupported_nfc
         MissionType.SHAKE, MissionType.SQUATS, MissionType.STEPS -> R.string.mission_unsupported_motion
+        MissionType.LIGHT -> R.string.mission_light_unsupported
         else -> R.string.mission_unsupported_generic
     }
 }
