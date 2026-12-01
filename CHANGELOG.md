@@ -4,6 +4,61 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 Releases are built and published automatically from `main` and numbered `MAJOR.MINOR.N`, where `N` is the commit count
 (see [docs/RELEASING.md](docs/RELEASING.md)); the notes of each GitHub release list the commits it contains.
 
+## Smart wake, a light mission, a picture and an app per alarm, automation events and sleep export
+
+What people most often choose other alarm apps for, built offline and without an account. None of it has run on a phone
+yet: the JVM tests pass, and [docs/TESTING.md](docs/TESTING.md) lists what still has to be checked on a device.
+
+### Added
+- **Smart wake**, off by default, on Track my sleep: while a night is tracked, the next alarm may ring up to 10, 20 or 30
+  minutes early, the first time you move after having slept. It uses the same movement rule of thumb as the night's
+  estimate, not a measurement of sleep stages. It never rings later than the alarm's time, rings at most once a night,
+  never while another alarm rings, and only with tracking on
+- **Turn on the light**, a new wake-up mission: make the room bright and keep it bright for a few seconds. Easy asks for
+  about 30 lux for 2 seconds (a bedside lamp), Medium about 80 lux for 3 seconds (a room light), Hard about 150 lux for 5
+  seconds (the main light). A room that is already lit when the mission opens must get twice as bright. A phone without
+  a light sensor is not offered it, and if its light sensor stops answering, the backup mission takes over. There are
+  twelve missions now
+- An alarm can open an app once you dismiss it: choose it in the alarm's More options, "Picture and app". It opens
+  after a dismissal or the way out on the ring screen, not after a snooze, a timer or a test
+- An alarm can show your own picture behind its ring screen, darkened so everything stays readable. Chosen with the
+  system photo picker; no storage permission. Not used for timers
+- Automation apps such as Tasker can now react to alarms: switch on "Tell automation apps when alarms ring" in Settings
+  to send events when an alarm rings, is snoozed, dismissed or missed, and when the still-awake check passes or fails.
+  Off by default
+- Export my nights: Track my sleep can save every tracked night as a CSV file (times, stages, score), wherever you
+  choose. No sound is included
+
+### Changed
+- The alarm database is at version 6: two empty columns per alarm, the app to open and the picture's file name. The
+  migration keeps every alarm as it was
+- A backup file carries the app to open as its package name and the picture as its file name only, never the picture
+  itself. A name that is not well formed is dropped on restore, and an older file without them restores with neither.
+  Restored on another phone, the alarm shows "Picture missing" or "App not installed" until you choose again
+- A restored light mission always asks for one go
+
+### Privacy and permissions
+- No new permission. To list the apps you can choose from, the manifest adds a `<queries>` entry for apps on the home
+  screen (`MAIN` with `LAUNCHER`), not `QUERY_ALL_PACKAGES`. The light sensor is optional hardware: a phone without one
+  installs the app and is not offered the mission
+- The automation events are ordinary Android broadcasts that **any app on the phone can receive**, with the alarm's
+  label; that is why they are off by default and say so where you switch them on. The setting is not in a backup, so a
+  restore never switches them on
+- A ring picture is a downscaled copy (at most 1600 pixels on its long side) without the original's metadata, location
+  included, kept in the app's private storage and deleted once no alarm uses it. The sleep export is written only to the
+  file you create in Android's file picker; sleep nights are still never in a backup. See [PRIVACY.md](PRIVACY.md) and
+  [docs/PERMISSIONS.md](docs/PERMISSIONS.md)
+
+### Known limits
+- Smart wake needs tracking on and the phone on the bed, rings only the next alarm, and can be fooled by a partner or a
+  pet moving the mattress. If the early ring cannot be delivered, the alarm rings at its time
+- The light mission can be done from bed with a lamp in reach, and lux readings differ between phones
+- The app opens behind the lock screen on a locked phone, and is in front once you unlock. It is not opened after a
+  dismissal from the notification or in Safe mode. Before the first unlock after a restart the ring screen shows without
+  its picture
+- An automation event can be lost if the app's process ends in the second and a half between a ring ending and its
+  outcome being read, and a still-awake result can be missed if the process was ended while the check was pending
+
 ## Sleep score
 
 ### Added

@@ -4,10 +4,10 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 
 | Layer | Where it runs | What it proves |
 |---|---|---|
-| **JVM unit tests** (1064, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning |
+| **JVM unit tests** (1166, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (147, with the migration, update-state and widget tests, and the 7 sleep and habit storage tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (90, 22 of them for the update popup and the About screen, and one for sleep sounds) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (148, with the migration, update-state and widget tests, and the 7 sleep and habit storage tests; the version 5 to 6 migration test has not run on a device yet) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (91, 22 of them for the update popup and the About screen, one for sleep sounds, and `RingPictureUiTest`, which has not run on a device yet) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -210,6 +210,51 @@ folders, so the phone's own nights and habits are not touched.
   prefix of the app's own version from 1.0.90 on, and the file records that version, so every build from 1.0.90 failed
   it. It uses a marker no real version contains now.
 
+## Smart wake, the light mission, the picture and app per alarm, automation events and sleep export
+
+102 new JVM tests, from 1064 to 1166 (counted from the result XML). Each class was written first and seen failing against
+a stub before the implementation. The two instrumented tests compile (`:app:compileDebugAndroidTestKotlin`) and **have
+not run on a device**; nothing in this section has.
+
+- **Smart wake**. `SmartWakeTest` (7): the window is only the minutes before the alarm (not past it, not further, off at
+  0); turning over after having slept is stirring; two small movements within two minutes are, one is not; lying still is
+  not; restlessness before sleep onset never counts; a sensor that went quiet decides nothing; it wakes only when the
+  window and the stirring agree. The path through the trigger (`SmartWaker`, `PendingAlarms.sendNow`, the call from
+  `SleepTracker`) has no automated test; it is on the device list below.
+- **Turn on the light**. `LightGateTest` (21; 17 of 21 failed against the stub): the levels and their order, the target
+  from a dark and a lit start and the cap, the measuring second and its brightest reading, passing after the hold, a steady
+  lit room with no further readings, the shadow margin and the restart, time only while on screen, long tick gaps, a
+  sensor that never reports, probing keeping a working sensor alive, a sensor dying mid-mission, nonsense readings, done
+  staying done, a notable change against noise, spoken percent steps, seconds left, and save and restore.
+  `MissionInfoTest` (+1): no setup, no permission, a note, its own missing-sensor reason, neither physical nor timed, and
+  still offered with "I can't do timed or physical missions". `BackupSanitizerTest` (+1): a restored light mission keeps
+  its level and has count 1. `MissionPickerTest` (in `FocusGameTest.kt`) now checks the whole order of `MissionType`, with
+  `LIGHT` last. `RingTrapTest` already runs every mission type through every level and restart count, so it covers the
+  light mission too.
+- **Opening an app after dismissing and the ring picture**. `AfterDismissPolicyTest` (8): which ring kinds and endings
+  open the app, malformed package names opening nothing, needing a visible screen, a launchable app and no other ring,
+  and log lines naming no package. `AppChoicesTest` (4): one entry per package, sorted by name, this app and malformed
+  packages left out, blank names, search by name or package ignoring case and spaces, a 2,000-app list.
+  `RingPictureRulesTest` (9): random names valid and distinct, the stored size (at most 1600 px, shape kept, never
+  enlarged, at least 1 px), the decode step for storing and for the screen, and clean-up (dropped pictures go, unused new
+  files stay a day, a shared picture is never deleted, half-written files, a clock moved back). `RingScrimTest` (4): the
+  WCAG ratio, blending, AA for every ring-screen text colour over a white picture under both scrims (it first failed with
+  the red scrim too light, which was darkened), and the picture staying visible. Instrumented: `RingPictureUiTest` (1),
+  the ring screen in the dark theme over an all-white picture at font scale 2.0 still shows the label and Emergency and
+  dismisses through the screen-reader action.
+- **Database version 6**. `MigrationDefaultsTest` (+1): the migration adds exactly `afterDismissApp` and `ringBackground`
+  to `alarms`, the history table gains nothing, and a new alarm has neither. `BackupSanitizerTest` (+2): both kept when
+  well formed and dropped when not (path traversal, absolute paths, wrong extensions, overlong or dot-less package names),
+  and an older backup without them restoring with neither. Instrumented: `DatabaseMigrationTest` (+1),
+  `version5To6KeepsEveryAlarmWithNoAppAndNoPicture`.
+- **Automation events and sleep export**. `AutomationEventsTest` (27): action and extra names and types, every ring
+  transition (sunrise, timers, a replaced ring, a backup taking over in place, a snooze coming back, tests, an empty
+  label), every outcome (dismissed, Emergency stop, snoozed, missed, undecided, unreadable, another alarm's row, test),
+  and the still-awake watch. `AutomationSettingsTest` (3): off by default, also for settings stored before the field
+  existed, not recorded in a backup, and a restore keeping the phone's value. `SleepCsvTest` (14): the header, a scored
+  night, ISO times across a DST change, seconds kept and milliseconds dropped, no-estimate, short and no-sleep nights,
+  rounding, order, CRLF, RFC 4180 escaping, the formula guard, the file name, plain ASCII.
+
 ## Verified on a real device
 
 Hardware: **Google Pixel 6, Android 17 (API 37), gesture navigation**, with no screen lock PIN. No other physical device
@@ -340,8 +385,9 @@ These could not be done safely or at all in the development setup. They are the 
 In short, nobody has yet seen on a device: ringing before the first unlock on a phone with a PIN, three-button navigation,
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
-ring longer than about 13 minutes, and anything of sleep tracking, sleep sounds, habits or the wake-up report (listed
-after the table).
+ring longer than about 13 minutes, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
+the table. Smart wake, the light mission, the picture and app per alarm, the automation events and the sleep export have
+not run on a phone at all (also listed after the table).
 
 | Scenario | Why it matters / status |
 |---|---|
@@ -422,6 +468,52 @@ microphone; `run-as <package> ls -l no_backup/sleep_clips` for the clips (at mos
 
 **Wake-up report**
 - The chart and the daily report with real mornings, TalkBack order, font scale 2.0, RTL and AMOLED
+
+### Smart wake, the light mission, the picture and app per alarm, automation events and sleep export: still to check on a device
+
+None of these has run on a phone, and neither has `RingPictureUiTest` or the version 5 to 6 migration test. Useful for
+that run: `adb logcat -s SleepTracker Automation` (smart wake logs "smart wake: alarm … due in … s and the sleeper is
+stirring" when it acts; the automation broadcaster logs under `Automation`), and Alarm Health's diagnostics log for why an
+app did not open.
+
+**Smart wake**
+- The basic path: set an alarm 25 minutes ahead, choose smart wake 30, start tracking with the phone on a still surface
+  for about 11 minutes (the estimate needs ten calm minutes to find sleep onset), then move it. The alarm should ring at
+  once (within the next 30-second epoch), with its own sound, level and missions, as at its time
+- After dismissing that early ring: no second ring at the alarm's time, the next occurrence of a repeating alarm armed,
+  the history showing the alarm's scheduled time, and the night ending as after any dismissal
+- Moving the phone before onset, or outside the window, rings nothing early; with smart wake off nothing changes
+- A test alarm or the sunrise glow already on when the sleeper stirs: no early ring on top; after an early ring and a
+  snooze, no second early ring
+- Whether the rule of thumb wakes anyone at a sensible moment on real nights, and how often a partner, a pet or a soft
+  mattress sets it off; at most once a night
+- TalkBack, font scale 2.0, 360 dp and RTL on the smart wake chips and the "Smart wake on" line of the tracking screen
+
+**Turn on the light**
+- Real lux values at each level in a dark bedroom, with a bedside lamp and with a ceiling light
+- That registering the listener again makes the sensor report on real hardware, and that a steady dark room does not fall
+  back to the backup mission
+- The backup mission on a phone or emulator without a light sensor
+- TalkBack announcements, font scale 2.0, 360 dp, RTL, light, dark and AMOLED on the mission screen and the editor line
+
+**Opening an app after dismissing, and the ring picture**
+- The app opening after a dismissal: unlocked, locked with a PIN (it should be in front after unlocking), with a
+  still-awake check following, after the way out, and not after a snooze or from the notification
+- Android 14 to 17 background-activity-start rules for this launch from a visible `showWhenLocked` activity
+- The photo picker on Android 8 to 10 (the document-picker fallback) and HEIC photos
+- The picture's look and contrast on the device in light, dark and AMOLED, wallpaper colours on and off, RTL, TalkBack
+  (the picture must not be announced), and the first frame appearing without waiting for the picture
+- An alarm ringing before the first unlock after a restart: the ordinary screen, no picture, no delay
+- The janitor deleting a deleted alarm's picture 3 minutes later, and Undo within that time keeping it
+- `RingPictureUiTest` and `DatabaseMigrationTest.version5To6KeepsEveryAlarmWithNoAppAndNoPicture`; an app update from a
+  version-5 database on a real phone keeping every alarm
+
+**Automation events and sleep export**
+- That Tasker (or another automation app) receives each broadcast with the extras as described, and Tasker's variable
+  names for them
+- The CSV opening correctly in Google Sheets, Excel and LibreOffice, and the file picker on Android 8 and on 15 and later
+- The two new rows (the Settings switch and Export my nights) at font scale 2.0, 360 dp, RTL, and in light, dark and
+  AMOLED, and their TalkBack reading
 
 ## Device safety rules used for this project
 

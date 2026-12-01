@@ -102,7 +102,7 @@ and AMOLED themes.
 
 | | |
 |---|---|
-| **Eleven wake-up missions** | Math, memory, typing, QR/barcode, NFC, shake, steps, squats, puzzles, photo matching and Focus Tap. Chain several, pick the difficulty, preview each one, or let the alarm ask for a different one each morning so none becomes a habit. |
+| **Twelve wake-up missions** | Math, memory, typing, QR/barcode, NFC, shake, steps, squats, puzzles, photo matching, Focus Tap and turning on the light. Chain several, pick the difficulty, preview each one, or let the alarm ask for a different one each morning so none becomes a habit. |
 | **Still-awake check** | Dismissed and went back to sleep? WakeNudge asks "Still awake?" a few minutes later and rings again if you do not answer. On Hard and No mercy a button isn't enough: you play a round of Focus Tap, or walk 30 steps. It survives restarts. |
 | **Loud, then louder** | An **Extra Loud strength**, a volume ramp of up to 10 minutes, and a sound that intensifies after 40 seconds without interaction. From Normal up, turning the volume down while it rings doesn't stick. A separate **backup alarm** rings later if nothing happens. |
 | **Hard to wriggle out of** | Snooze limits (optionally shrinking), hold-to-dismiss and an edit lock up to 12 hours before the alarm that also covers vacation, profiles, exception days and restoring a backup. Leave the alarm screen and it comes back in about a second, once you allow "Display over other apps". Restart the phone and the alarm rings again, at full volume with no snooze. A mission your phone cannot do (no camera, refused permission, a dead sensor, a black camera) is replaced by a **backup mission**, never skipped. **Settings, Protection** walks you through the setup, a rehearsal of the alarm and optional device admin, which stops a half-asleep force stop or uninstall. |
@@ -111,7 +111,10 @@ and AMOLED themes.
 | **Offline, no ads, no tracking** | No accounts, no analytics, no ad SDKs. The only thing that goes online is the optional update check. See [Privacy](#privacy). |
 | **Open source** | Apache License 2.0, Kotlin and Jetpack Compose, with a large automated test suite. |
 | **Weekly wake-up report** | The Report tab shows, for any week, your average wake-up time, how long it took from the first ring to getting up, a bar per day and a daily report of every ring. Streaks and "How it went" are there too. |
-| **Sleep tracking** | Put the phone on the mattress and tap Start. In the morning: a sleep score out of 100, time asleep, time to fall asleep, time awake and stages. **Stages are estimated from movement and sound, not measured.** Snore recording is optional and off by default; the clips stay on the phone and are deleted after 7 days. The microphone stops the moment an alarm rings. |
+| **Sleep tracking** | Put the phone on the mattress and tap Start. In the morning: a sleep score out of 100, time asleep, time to fall asleep, time awake and stages. **Stages are estimated from movement and sound, not measured.** Snore recording is optional and off by default; the clips stay on the phone and are deleted after 7 days. The microphone stops the moment an alarm rings. Export every night as a CSV file wherever you choose. |
+| **Smart wake** | Off by default. While a night is tracked, your next alarm may ring up to 10, 20 or 30 minutes early, the first time you move after having slept. It is a rule of thumb from movement, not a measurement of sleep stages, and the alarm never rings later than you set it. |
+| **Your picture, then your app** | Per alarm: your own picture behind the ring screen, darkened so the text stays readable, and an app that opens once you dismiss it (a podcast, the news, your to-do list). |
+| **Events for automation apps** | Off by default. Switched on, Tasker, Home Assistant and similar apps on the phone can react when an alarm rings, is snoozed, dismissed or missed. Nothing leaves the phone unless such an app sends it on. |
 | **Sleep sounds** | Rain, ocean, fan, three kinds of noise and more, made on the phone. Mix up to three with your own audio file, and let a timer fade them out, or stop them before your next alarm. Any ring stops them. |
 | **Habits** | Up to 30 habits with their own days, streaks, quiet reminders and a weekly view. They go into your backup file. |
 | **Material You design** | Dynamic colour, light, dark and AMOLED themes, large-text and right-to-left support, TalkBack labels, layouts that adapt to the window size. Alarm options are grouped into collapsible categories with a one-line summary of each, and Settings is a short grouped list. |
@@ -136,10 +139,12 @@ short tasks (Focus Tap, typing a phrase, simple sums), longer when the cause is 
 | Puzzle | Slide tiles into order on a 3 × 3 board, find the numbers one to N, or trace a pattern | |
 | Photo | Go to a place you photographed and point the camera at it (matched on the phone) | Camera |
 | Focus Tap | Shapes come and go on a 3 × 3 board; tap only the one asked for. A wrong tap starts the round again | |
+| Turn on the light | Make the room bright and keep it bright for a few seconds: about 30 lux for 2 s on easy (a bedside lamp), 80 lux for 3 s on medium (a room light), 150 lux for 5 s on hard (the main light). A room already lit when it opens must get twice as bright | Light sensor |
 
 A heavy-sleeper setup that works well: **Hard**, with a **QR code or NFC tag** on something you use next, in another room
 (so you must leave the bed). With a screen reader, Switch Access or Voice Access every mission waits for you instead of
 timing you, and "I can't do timed or physical missions" (Settings, Look and feel) leaves the motion and timed ones out.
+Turn on the light works best when the switch is away from your bed: a lamp you can reach from bed makes it easy.
 
 <details>
 <summary><strong>Everything else it does</strong></summary>
@@ -149,6 +154,12 @@ timing you, and "I can't do timed or physical missions" (Settings, Look and feel
 - Profiles (Work, Weekend, ...), skip next ring, vacation mode, holiday and calendar exceptions, upcoming-alarm heads-up
 - Each alarm is **Easy, Normal, Hard or No mercy**, each explained in one line; the rest is under More options in collapsible groups (volume and vibration, snooze, stopping it, if I try to get out of it, voice and light, still up?, schedule rules) with a live summary of each; settings is a grouped hub
 - Bedtime reminders and a sleep planner (wake-up time or bedtime from 90-minute sleep cycles)
+- Per alarm, under More options, "Picture and app": a picture behind the ring screen, picked with the system photo
+  picker and stored as a smaller copy without its metadata, and an app to open after a dismissal or the way out (not after
+  a snooze, a timer or a test alarm)
+- Optional events for automation apps (Settings, Reliability and backup): `ALARM_RINGING`, `ALARM_SNOOZED`,
+  `ALARM_DISMISSED`, `ALARM_MISSED`, `WAKE_CHECK_PASSED` and `WAKE_CHECK_FAILED`, with the alarm's id, label and time, as
+  described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - A Report tab with three sections, each a week at a time. Wake up: average wake-up time and time to wake up, a chart and
   a daily report, streaks, and "How it went": the backup mission, way outs, missed rings, Emergency pauses, restarts and
   mutes, this morning and over the last week. Sleep: each night's estimated stages and the week's averages. Habits: each
@@ -168,6 +179,10 @@ timing you, and "I can't do timed or physical missions" (Settings, Look and feel
 **Sleep and habits**
 - Track my sleep ends when you tap I'm up, dismiss your alarm or after 16 hours. Movement is kept as a few numbers per
   30 seconds, never the raw readings. Delete a snore clip, all clips or a whole night whenever you like
+- Smart wake (off, or up to 10, 20 or 30 minutes early) rings the next alarm early at most once a night, through the
+  alarm's own trigger, so the alarm's time stays the latest it can ring
+- Export my nights saves every tracked night as a CSV file (times, time asleep, stages, score; no sound) through
+  Android's file picker
 - Sleep sounds play on the media volume, never the alarm stream, and stop when headphones disconnect. Timer from 15 to 90
   minutes or until your next alarm, with a 30-second fade
 - Habits: tick today or the six days before, see your current and best streak, and get reminders as ordinary
@@ -179,7 +194,8 @@ timing you, and "I can't do timed or physical missions" (Settings, Look and feel
 
 **Data**
 - Local backup and restore to a JSON file you choose, with validation and a preview before anything is replaced. It holds
-  your alarms, settings and habits; sleep nights and snore clips are never in it
+  your alarms, settings and habits; sleep nights, snore clips and ring pictures are never in it (an alarm's picture and
+  app are kept only by name)
 </details>
 
 ## How it stays reliable
@@ -250,7 +266,8 @@ WakeNudge makes getting back to sleep hard. It can't make it impossible, and no 
 No accounts, no ads, no analytics, no crash reporting, no tracking SDKs. Alarms, history, settings, habits and sleep
 nights are stored only in the app's private storage on your phone. Permissions such as camera, step counter, microphone
 and calendar are requested only when you use the feature that needs them ([every permission, and why](docs/PERMISSIONS.md)).
-The microphone is used only by sleep tracking, and only if you switch on snore recording.
+The microphone is used only by sleep tracking, and only if you switch on snore recording. Events for automation apps are
+off by default; switched on, any app on the phone can receive when an alarm rings and its label.
 
 WakeNudge holds one network permission, `INTERNET`, for an **update popup** that checks GitHub at most once an hour for
 a newer release. It sends nothing about you or your alarms, and you can switch it off in **About, then Updates**. Read
@@ -367,8 +384,9 @@ app/src/main/java/com/riyadm/wakenudge/
   domain/    models, scheduling policies (pure Kotlin), use cases
   data/      Room, DataStore, repositories, backup
   engine/    scheduler, ring controller/service, audio, wake-check, timers, recovery;
-             apart from the alarm: sleep tracking, sleep sounds and habit reminders
-  missions/  the eleven mission types and their host
+             apart from the alarm: sleep tracking and smart wake, sleep sounds, habit reminders
+             and the automation events
+  missions/  the twelve mission types and their host
   health/    Alarm Health checks and diagnostics export
   widget/    Glance widgets          tile/  Quick Settings tile
   ui/        Compose screens, theme, components

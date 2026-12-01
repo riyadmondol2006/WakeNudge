@@ -55,13 +55,36 @@ required), so the app installs on every device, whatever
 hardware it lacks. During an alarm, a mission whose hardware is missing is replaced by a short backup mission
 (`MissionInfo.isSupported`, `MissionGate`, `FallbackChain`).
 
+The **light sensor** (`Sensor.TYPE_LIGHT`), used only by the Turn on the light mission, is optional hardware too. No
+permission implies it and it is not declared as a `uses-feature`, so it is never required. A phone without one sees the
+mission greyed out in the picker ("This phone has no light sensor"); an alarm that has it anyway (a restored backup) gets
+the backup mission when it rings, and the evening check and the save check report the missing sensor. A light sensor
+that stops reporting during a ring hands over to the backup mission after 6 seconds. Reading it needs no permission.
+
 ## Not used
 
 No location, contacts, storage/media, phone, SMS, accounts, Bluetooth, `QUERY_ALL_PACKAGES`,
 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `AD_ID` (no advertising ID), or
 `REQUEST_INSTALL_PACKAGES`. Custom alarm sounds and the sleep-sounds audio file are picked with Android's document
-picker, which grants access to the single file you choose. The only `<queries>` entry is the text-to-speech service (`android.intent.action.TTS_SERVICE`),
-needed on Android 11+ to find the speech engine for spoken announcements.
+picker, which grants access to the single file you choose. A ring picture is chosen with the system photo picker
+(`PickVisualMedia`, images only; on phones without it, the document picker), and the sleep export is written to a file
+the user creates with the document picker (`CreateDocument("text/csv")`); neither needs a storage permission.
+
+There are two `<queries>` entries, which only make other apps visible on Android 11+:
+- the text-to-speech service (`android.intent.action.TTS_SERVICE`), to find the speech engine for spoken announcements;
+- apps on the home screen (`android.intent.action.MAIN` with `android.intent.category.LAUNCHER`), for "Open an app when
+  I dismiss it": to list the apps to choose from, show the chosen one's name and icon, and open it. Only apps with a
+  launcher icon are visible this way, not every installed package, and `QUERY_ALL_PACKAGES` is not declared. The alarm
+  stores the package name; opening it uses the app's own launch intent with `FLAG_ACTIVITY_NEW_TASK` from the ring screen
+  while it is still in front, which needs no permission.
+
+**Events for automation apps** (off by default) are sent with `sendBroadcast`, which needs no permission. The broadcasts
+are implicit and unprotected, so any app on the phone that registers a receiver for them can read them; that is stated
+in the switch's text. The actions are `com.riyadm.wakenudge.action.ALARM_RINGING`, `ALARM_SNOOZED`, `ALARM_DISMISSED`,
+`ALARM_MISSED`, `WAKE_CHECK_PASSED` and `WAKE_CHECK_FAILED`. They add no receiver and no exported component to the app.
+
+Smart wake, the light mission, the picture and app per alarm, the automation events and the sleep export added **no
+permission** to the manifest; the launcher `<queries>` entry is their only manifest change.
 
 ## Exported components and who can call them
 
@@ -99,7 +122,10 @@ device-protected storage and a raw copy would show alarms that Android has not b
 "onboarding done" flag without the permissions, and would carry a camera fingerprint that belongs to the old phone.
 The in-app backup file (validated, then re-armed on restore) is the supported way to move to a new phone. It carries
 alarms, settings and habits (`habits.db`), never sleep nights and clips (`sleep.db` and `noBackupFilesDir/sleep_clips/`)
-or the last sleep-sounds mix (`sleep_sounds.db`).
+or the last sleep-sounds mix (`sleep_sounds.db`). Ring pictures (`files/ring_backgrounds/`) are not in it either: an
+alarm carries only the picture's file name and the package name of the app it opens, each dropped on restore when it is
+not well formed (`RingBackgrounds.isValidName`, `AppPackages.isValid`), so a hostile file cannot point outside that
+folder. The automation setting is not in the backup, so a restore cannot switch it on.
 
 ## Related behaviour worth knowing
 

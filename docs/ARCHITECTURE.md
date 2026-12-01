@@ -31,6 +31,8 @@ never overwrite each other by accident, and any of them can be found and cancell
 - `RING_SENTINEL` is pushed 30 seconds ahead while a ring that keeps coming back is on (see "A ring outlives its process").
 - `BATTERY_CHECK` is the evening check before the next alarm (index 0) and a silent re-arm 30 minutes before it (index 1);
   see "Tonight check and ring ledger".
+- `PendingAlarms.sendNow` delivers a registered trigger at once, with exactly the extras it was registered with, and
+  leaves the registration in place. Only smart wake uses it (see "Smart wake" below).
 
 ## Scheduling
 
@@ -121,6 +123,38 @@ escalated alarm (`noteInteraction`); only mission input does (`noteProgress`). E
 the keys do. The mute in a mission spends the alarm's `muteBudget` of `muteSeconds` mutes (a key set to silence spends the
 same), ends early after 20 s without mission progress, is saved with the ring and never comes back after a restart. A
 dismissal from the screen shows "You're up" for a moment, saying whether a still-awake check follows.
+
+**A picture behind the ring screen** (`Alarm.ringBackground`, `ui/ring/RingPicture.kt`). The editor imports the chosen
+image with `RingPictureStore.import`: decoded at a power-of-two step, scaled to at most 1600 px on its long side, turned
+upright from its EXIF orientation and written as a JPEG (quality 85) to `filesDir/ring_backgrounds/` under a random
+32-hex-digit name, first as `<name>.tmp` and then renamed, so a copy cut short is never taken for a picture. The copy
+carries none of the original's metadata. The column holds only that name, which `RingBackgrounds.isValidName` checks
+everywhere it is read. On the ring screen the first frame is the ordinary screen; the picture is decoded afterwards on
+`Dispatchers.IO` at screen size (`RingPictureRules.sampleSize`, cropped to fill) and only then shown. While it shows, the
+screen uses its dark colours (AMOLED stays AMOLED) under a dark scrim (`RingScrim`, black at 78 %, a very dark red while
+the alarm is intensified), present from the first frame the picture is ready; only the picture fades in (700 ms, none with
+reduced motion). `RingScrimTest` checks WCAG AA for every ring-screen text colour over a white pixel under both scrims.
+Timers, the silent sunrise glow and Safe mode never show it. A missing file, storage still locked before the first unlock
+(the pictures are in credential-encrypted `filesDir` on purpose, as personal data), or a file that does not decode leaves
+the ordinary screen; any failure is caught and logged, so the picture can never stand between the ring and its screen.
+It is decorative and not announced by TalkBack. Clean-up: the editor deletes copies it made and never saved, and after a
+save the picture it replaced unless another alarm still uses it; `RingPictureJanitor`, started from `WakeNudgeApp` on
+`Dispatchers.IO`, deletes pictures that were in use and no longer are, once at start and then 3 minutes after the alarm
+list last changed (longer than any Undo snackbar), and keeps a file no alarm has ever used for a day. A file any alarm
+uses is never deleted (`RingPictureRules.toDelete`).
+
+**Opening an app after dismissing** (`Alarm.afterDismissApp`, `engine/policy/AfterDismissPolicy`). The pure policy says
+which endings open the app: a dismissal on the ring screen (slide, hold, missions, a volume key set to dismiss), the way
+out, and a dismissed still-awake re-ring do; a snooze, a ring timeout, an Emergency pause, timers, test alarms, a
+dismissal from the notification and Safe mode do not. `RingActivity` notes the app just before it asks the controller to
+dismiss (as it does for "You're up") and clears it if the controller refuses; once the session has ended, after the
+"You're up" moment, it starts the app's launch intent with `FLAG_ACTIVITY_NEW_TASK` and closes itself as before. The ring
+is over by then, so nothing waits on the app and `RingController` is unchanged; starting it from the ring screen while it
+is still visible is what Android allows, where a background start would be refused. It opens only if the screen is still
+at least started, the app still has a launch intent and no other ring is on (a queued alarm's screen comes first);
+otherwise the diagnostics log says why, naming the alarm and never the package. On a locked phone the app starts behind
+the lock screen; the ring screen does not ask for the unlock itself. The app list comes from the launcher `<queries>`
+entry (`AppChoices`: one entry per package, sorted by name, WakeNudge left out).
 
 ### Audio
 
@@ -329,7 +363,7 @@ be tested without a real broadcast.
 ## Missions
 
 `MissionHost` runs a list of `MissionConfig`s in order and reports progress. Each mission (`math`, `memory`, `typing`,
-`scan`, `nfc`, `sensors` for shake/steps/squats, `puzzle`, `photo`, `focus` for Focus Tap) has a pure core (problem generation, matching,
+`scan`, `nfc`, `sensors` for shake/steps/squats, `puzzle`, `photo`, `focus` for Focus Tap, `light` for Turn on the light) has a pure core (problem generation, matching,
 rep counting) tested on the JVM and a thin Compose UI.
 
 A mission is never passed for free. During a ring, `MissionHost` gets a `MissionBackup`, and a mission that cannot be done
@@ -345,6 +379,21 @@ An alarm with "Change the mission each morning" (`rotateMissions`) and two or mo
 occurrence: `MissionRotation.pick` takes the next in turn, counted in the alarm's own ring days, plus one for each
 still-awake re-ring. `RingController.begin` puts only that mission in the session, so the policy, the mission count, the
 saved ring and the history need nothing else; a snooze coming back, a backup and a restart ask for the same one.
+
+**Turn on the light** (`MissionType.LIGHT`, appended after `FOCUS_TAP` so stored missions keep their meaning; missions
+are JSON in `missionsJson`, so no schema change). `missions/light/LightGate` holds the whole mission without Android. The
+starting light is the brightest reading of the first second; the target is `clamp(2 × start, floor, cap)` with floors of
+30, 80 and 150 lux, caps of 250, 400 and 600 lux and holds of 2, 3 and 5 s for Easy, Medium and Hard, so a dark room needs
+the floor, a lit room needs twice its light, and a very bright room passes after the hold. Coming into the light needs the
+full target; while bright, the reading may dip to 75 % of it (a hand, a head) without ending the hold. Hold time and sensor
+silence count only while the mission is resumed, from 100 ms ticks capped at 1 s each, as `SensorLiveness` does. Light
+sensors report only on change, so after 2 s without a reading the listener is registered again (Android sends an on-change
+sensor's last value to a new listener); only after 6 s with no reading at all, asked twice, does the sensor count as dead,
+which during a ring gives the backup mission (`FallbackReason.SENSOR_SILENT`). Negative, NaN and infinite readings are
+ignored. A phone without `TYPE_LIGHT` is not offered the mission (`MissionInfo.isSupported`); an alarm that has it anyway
+gets the backup mission through `MissionGate`, and `MissionProbe` reports it. The mission's count is always 1, also after
+a restore (`BackupSanitizer`). It stays offered with "I can't do timed or physical missions", and is not in the Mixed
+rotation, which must need nothing a phone may lack. A change of at least 5 lux and 20 % counts as wake-up activity.
 
 A machine is not a person: `CadenceGuard` stops the shake and accelerometer-step counts once the last ten strokes or steps
 keep a rhythm no person keeps. Shakes are judged from each main stroke's peak, placed between samples; their bar is a
@@ -430,10 +479,19 @@ an alarm clock must never lose alarms because the app updated. (Settings live in
 fields only need a default.) The sleep, habit and sleep-sounds databases are separate files at version 1 with exported
 schemas; the same rule applies to them from their first change.
 
+`WakeNudgeDatabase` is at **version 6**. `Migrations.V5_TO_V6` adds two nullable `TEXT` columns to `alarms`,
+`afterDismissApp` and `ringBackground`, and changes nothing else; every alarm keeps its values and gets neither.
+`MigrationDefaultsTest` checks on the JVM that the exported schemas differ by exactly those two columns, and
+`DatabaseMigrationTest.version5To6KeepsEveryAlarmWithNoAppAndNoPicture` migrates a real version-5 database (instrumented;
+compiled, not yet run on a device). In a backup file both are only names: `BackupSanitizer` keeps a package name that
+passes `AppPackages.isValid` and a picture name that passes `RingBackgrounds.isValidName` and drops anything else, so a
+hostile file cannot point at a path outside `ring_backgrounds/`; an older file without them restores with neither.
+
 ## Sleep tracking, sleep sounds and habits: kept apart from the alarm
 
-Three features live next to the alarm engine without becoming part of it. The rule they follow is that a bug in any of
-them must not be able to stop, delay or quieten a ring.
+Three features live next to the alarm engine without becoming part of it, and two later ones, smart wake and the
+automation events, follow the same arrangement (see the end of this section). The rule they follow is that a bug in any
+of them must not be able to stop, delay or quieten a ring.
 
 **Their own storage.** Each has its own Room database, provided by its own Hilt module, with its schema exported under
 `app/schemas/` at version 1: `sleep.db` (`data/sleep/SleepDatabase`: sessions, one row per 30-second epoch, snore clip
@@ -557,6 +615,61 @@ palette indices, masks, reminder minutes, dates and order, assigns safe ids, rel
 pre-creation ones, and reports what it changed through the usual backup warnings; reminders are re-armed after a restore. Restore rolls each database back on failure where it
 can, but there is no transaction spanning `wakenudge.db` and `habits.db`. Sleep data and the sleep-sounds mix are never
 exported, and the app's `allowBackup="false"` and exclude rules already cover the new files.
+
+**Smart wake: the one path from sleep tracking to the alarm** (`domain/sleep/SmartWake.kt`, `engine/sleeptrack/SmartWaker.kt`).
+Off by default; the choice (0, 10, 20 or 30 minutes) is `SleepPrefs.smartWakeMinutes`, with sleep tracking's other
+setting and not in a backup. After each 30-second epoch is stored, `SleepTracker.tick` asks `SmartWake` whether the next
+alarm (`AlarmScheduler.nextAlarm`) is due within the window, not past it, and whether the sleeper is stirring: the
+night's estimate must have found sleep onset (its ten calm minutes), those ten minutes must be over, and since then there
+must be a restless epoch in the last minute or two twitches in the last two minutes, judged against the night's own noise
+floor, with readings in the newest epoch so a silent sensor decides nothing. That is the same movement rule of thumb as
+the night's estimate, not a measurement of sleep stages. It acts at most once a night (`smartWakeDone`), never once the
+night is ending, and never while any ring session exists (`RingSessionStore.current`, which includes the silent sunrise
+glow). Every check runs inside `runCatching`; a failure is logged and the alarm rings at its time.
+
+Why it is safe: `SmartWaker` never calls `RingController` and takes none of its locks. It checks that the alarm's `ALARM`
+trigger is registered and then delivers that same `PendingIntent` early with `PendingAlarms.sendNow`. `AlarmReceiver` and
+`TriggerHandler` therefore receive exactly what Android would have delivered at the alarm time, extras included, and the
+engine decides as it always does: `onAlarmFired` ignores a disabled or deleted alarm, re-arms the next occurrence, and
+`history.findOccurrence(alarmId, scheduledAt)` turns any second delivery of the same occurrence into a duplicate that is
+ignored. The history records the alarm's scheduled time, as for any ring. The registration is not cancelled or moved,
+so if the early delivery is lost or refused the trigger still fires at its time: the alarm's own time stays the latest it
+can ring. For this the tracker also keeps tonight's epochs in memory (at most 16 hours of them, under 2,000).
+
+**Automation events: a read-only observer** (`engine/automation/`). `AutomationBroadcaster` is started once by
+`WakeNudgeApp` on the app scope, like the torch flasher. Only while `AppSettings.automationEvents` is on (off by default)
+it collects `RingSessionStore.session` read-only on `Dispatchers.Default`, so none of its code runs inside the call that
+changed the ring. It never calls `RingController`, never takes its lock, never writes anything, and catches everything,
+logging with `android.util.Log` (tag `Automation`), never the alarm database's diagnostics table. Which change sends what
+is plain Kotlin in `AutomationEvents.kt`: `RingTransitions` turns session values into steps, treating one (alarm id,
+timer id, history row) as one ring however often it updates, never announcing the sunrise glow or timers; `RingOutcome`
+reads the ring's history row 1.5 s after the ring went away (once more after 5 s if it still says ringing with no snooze)
+and maps it to `ALARM_DISMISSED` (with `emergency_stop` for Emergency stop), `ALARM_SNOOZED` or `ALARM_MISSED`, sending
+nothing when the row is unreadable, missing, of another alarm or never catches up, since a wrong event is worse than none;
+`WakeCheckWatch` follows the 20 most recent history rows (`HistoryRepository.observeRecent`) and sends a pending
+still-awake check once it passes or fails, taking the first list it sees only as its starting point so switching the
+feature on never replays old checks. The broadcasts are implicit, unprotected `sendBroadcast` calls with the actions
+`com.riyadm.wakenudge.action.ALARM_RINGING`, `ALARM_SNOOZED`, `ALARM_DISMISSED`, `ALARM_MISSED`, `WAKE_CHECK_PASSED` and
+`WAKE_CHECK_FAILED` (the same in every build) and the extras `alarm_id` (long), `label` (String, empty when none),
+`scheduled_at` (epoch ms; the original time for a snooze or backup ring), `test` (boolean), `ring_kind` on
+`ALARM_RINGING` (`primary`, `snooze_return`, `backup`, `wake_check_rering` or `test`), `snooze_until` on `ALARM_SNOOZED`
+and `emergency_stop` on `ALARM_DISMISSED`. Test alarms are sent with `test=true`; one that goes away is always sent as
+`ALARM_DISMISSED`. Since Android 8 an implicit broadcast reaches only receivers registered at runtime, not ones declared in
+a manifest; Tasker's "Intent Received" event, MacroDroid's "Intent Received" trigger and the Home Assistant companion
+app's intent sensor are documented to register at runtime (not checked on a phone). The setting describes this installation, so,
+like the update-check fields, a backup does not record it and a restore keeps the phone's value
+(`withUpdateStateOf` / `withoutUpdateState`). Limits: a ring that comes back after a restart is announced again; an
+outcome is lost if the process dies in the 1.5 s before it is read; a still-awake result can be missed if the process was
+ended while the check was pending.
+
+**Sleep export** (`domain/sleep/SleepCsv.kt`). Export my nights writes, to the document the user creates through
+`ActivityResultContracts.CreateDocument("text/csv")` (named `wakenudge-sleep-YYYY-MM-DD.csv`), one header row and one row
+per finished night, oldest first: the date the night ended, start and end in ISO 8601 with each moment's own offset,
+time in bed, asleep, to fall asleep and awake after falling asleep, deep, light, REM and awake minutes, the score, and
+`yes` columns for short, no estimate and microphone used, plus the snore clips still kept. Durations are whole minutes
+rounded half up; estimated columns are empty, not 0, when there is no estimate. RFC 4180 quoting and CRLF line ends, text
+starting with `=`, `+`, `-` or `@` written as text, a fixed English header and plain ASCII. No audio, epochs or raw
+movement. It reads `sleep.db` and writes nothing back.
 
 **Release builds.** `verifyReflectiveConstructorsRelease` also checks the constructors of `SleepDatabase_Impl`,
 `HabitDatabase_Impl` and `SleepSoundsDatabase_Impl` (the last also has a keep rule in `app/proguard-rules.pro`).
