@@ -77,6 +77,7 @@ data class TrackUiState(
     val status: TrackStatus = TrackStatus.Idle,
     val lastNight: Night? = null,
     val recordSnoring: Boolean = false,
+    val smartWakeMinutes: Int = 0,
     val clipCount: Int = 0,
     val notice: TrackNotice? = null,
 )
@@ -96,9 +97,13 @@ class SleepTrackViewModel @Inject constructor(
     val settings: StateFlow<AppSettings?> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val state: StateFlow<TrackUiState> = combine(
-        tracker.status, repo.observeLastNight(), prefs.recordSnoring, repo.observeClips { time.nowMillis() }, tracker.notice,
-    ) { status, last, snoring, clips, notice -> TrackUiState(status, last, snoring, clips.size, notice) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackUiState(status = tracker.status.value, recordSnoring = prefs.recordSnoring.value))
+        combine(tracker.status, repo.observeLastNight(), prefs.recordSnoring, prefs.smartWakeMinutes) { status, last, snoring, smart -> TrackUiState(status, last, snoring, smart) },
+        repo.observeClips { time.nowMillis() }, tracker.notice,
+    ) { base, clips, notice -> base.copy(clipCount = clips.size, notice = notice) }
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000),
+            TrackUiState(status = tracker.status.value, recordSnoring = prefs.recordSnoring.value, smartWakeMinutes = prefs.smartWakeMinutes.value),
+        )
 
     init {
         viewModelScope.launch {
@@ -110,6 +115,8 @@ class SleepTrackViewModel @Inject constructor(
     }
 
     fun setRecordSnoring(on: Boolean) = prefs.setRecordSnoring(on)
+
+    fun setSmartWakeMinutes(minutes: Int) = prefs.setSmartWakeMinutes(minutes)
 
     /** Returns false when Android refused to start the service at all. */
     fun start(withMic: Boolean): Boolean {

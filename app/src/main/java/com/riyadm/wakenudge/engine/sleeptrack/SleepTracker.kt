@@ -18,6 +18,9 @@ import com.riyadm.wakenudge.domain.sleep.RingWatchPolicy
 import com.riyadm.wakenudge.domain.sleep.SessionEnd
 import com.riyadm.wakenudge.domain.sleep.SessionRules
 import com.riyadm.wakenudge.domain.sleep.SleepLimits
+import com.riyadm.wakenudge.domain.sleep.SmartWake
+import com.riyadm.wakenudge.domain.sleep.Epoch
+import com.riyadm.wakenudge.data.sleep.SleepPrefs
 import com.riyadm.wakenudge.engine.RingPhase
 import com.riyadm.wakenudge.engine.RingSession
 import com.riyadm.wakenudge.engine.RingSessionStore
@@ -85,6 +88,8 @@ class SleepTracker @Inject constructor(
     private val history: HistoryRepository,
     private val time: TimeSource,
     private val cleanup: SleepCleanup,
+    private val prefs: SleepPrefs,
+    private val smartWaker: SmartWaker,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e(TAG, "sleep tracking", e) })
 
@@ -124,6 +129,9 @@ class SleepTracker @Inject constructor(
         var micStoppedForAlarm = false
         var ending = false
         val clips = mutableListOf<ClipRef>()
+        /** Tonight's epochs so far, for smart wake; at most 16 hours of them (under 2,000). */
+        val tonight = mutableListOf<Epoch>()
+        var smartWakeDone = false
     }
 
     val isActive: Boolean get() = synchronized(this) { session != null }
@@ -215,12 +223,32 @@ class SleepTracker @Inject constructor(
             delay(SleepLimits.EPOCH_MS)
             val id = run.sessionId ?: continue
             val now = SystemClock.elapsedRealtime()
-            runCatching { repo.appendEpochs(id, run.accumulator.drain(now)) }.onFailure { Log.w(TAG, "could not store epochs", it) }
+            val drained = run.accumulator.drain(now)
+            runCatching { repo.appendEpochs(id, drained) }.onFailure { Log.w(TAG, "could not store epochs", it) }
+            run.tonight += drained
             if (SessionRules.reachedLimit(run.startElapsed, now)) {
                 stop(SessionEnd.TIME_LIMIT)
                 return
             }
+            runCatching { smartWake(run) }.onFailure { Log.w(TAG, "smart wake check failed; the alarm rings at its time", it) }
         }
+    }
+
+    /**
+     * Rings the next alarm early when the sleeper stirs inside the smart wake window ([SmartWake]). At most once a night,
+     * never while anything rings, and only through the alarm's own trigger ([SmartWaker]): if that fails, the alarm still
+     * rings at its time.
+     */
+    private suspend fun smartWake(run: Running) {
+        val window = prefs.smartWakeMinutes.value
+        if (window <= 0 || run.smartWakeDone || run.ending || ringStore.current != null) return
+        val next = smartWaker.nextAlarm() ?: return
+        val at = next.at.toInstant().toEpochMilli()
+        val now = time.nowMillis()
+        if (!SmartWake.inWindow(now, at, window) || !SmartWake.stirring(run.tonight)) return
+        run.smartWakeDone = true
+        val rang = smartWaker.ringNow(next.alarm.id)
+        Log.i(TAG, "smart wake: alarm ${next.alarm.id} due in ${(at - now) / 1000} s and the sleeper is stirring: ${if (rang) "ringing it now" else "no trigger registered, it rings at its time"}")
     }
 
     private fun onRing(run: Running, ring: RingSession?) {

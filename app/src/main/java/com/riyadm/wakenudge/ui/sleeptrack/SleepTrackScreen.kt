@@ -1,5 +1,6 @@
 package com.riyadm.wakenudge.ui.sleeptrack
 
+import com.riyadm.wakenudge.ui.components.ChipChoiceRow
 import com.riyadm.wakenudge.domain.sleep.score
 import android.Manifest
 import android.app.Activity
@@ -165,7 +166,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
 
     val running = state.status as? TrackStatus.Running
     if (running != null) {
-        CalmTracking(running, is24, snackbar, onImUp = viewModel::stop, onBack = onBack, modifier = modifier)
+        CalmTracking(running, is24, snackbar, onImUp = viewModel::stop, onBack = onBack, modifier = modifier, smartWakeMinutes = state.smartWakeMinutes)
     } else {
         val charging = rememberCharging()
         Scaffold(
@@ -225,6 +226,17 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                                         else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
                                     }
                                 },
+                                shape = shape,
+                            )
+                        }
+                        item { shape ->
+                            ChipChoiceRow(
+                                title = stringResource(R.string.smartwake_title),
+                                subtitle = stringResource(R.string.smartwake_hint),
+                                options = com.riyadm.wakenudge.domain.sleep.SmartWake.WINDOWS,
+                                selected = state.smartWakeMinutes,
+                                onSelect = viewModel::setSmartWakeMinutes,
+                                optionLabel = { if (it == 0) stringResource(R.string.state_off) else stringResource(R.string.smartwake_option, it) },
                                 shape = shape,
                             )
                         }
@@ -301,7 +313,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
  * screen may switch off as usual; the clock moves a little every minute so nothing stays lit in one place.
  */
 @Composable
-private fun CalmTracking(status: TrackStatus.Running, is24: Boolean, snackbar: SnackbarHostState, onImUp: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun CalmTracking(status: TrackStatus.Running, is24: Boolean, snackbar: SnackbarHostState, onImUp: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, smartWakeMinutes: Int = 0) {
     val res = LocalResources.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -349,6 +361,12 @@ private fun CalmTracking(status: TrackStatus.Running, is24: Boolean, snackbar: S
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            if (smartWakeMinutes > 0) {
+                Text(
+                    stringResource(R.string.smartwake_on, smartWakeMinutes),
+                    style = MaterialTheme.typography.bodyMedium, color = dim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Spacer(Modifier.height(40.dp))

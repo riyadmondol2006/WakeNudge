@@ -130,4 +130,9 @@
     <string name="sleepscore_row">Score %1$d · %2$s</string>
     <string name="sleepscore_my_report">My sleep report</string>
     <string name="sleepscore_my_report_summary">Your nights, week by week</string>
+    <!-- Smart wake -->
+    <string name="smartwake_title">Smart wake</string>
+    <string name="smartwake_hint">While your night is tracked, your next alarm can ring a little early, the first time you move in your sleep. Waking as you stir is usually easier than from a long still stretch. It never rings later than you set it, and it works only with the phone on the bed and tracking on.</string>
+    <string name="smartwake_option">Up to %1$d min early</string>
+    <string name="smartwake_on">Smart wake on: your alarm may ring up to %1$d minutes early when you stir.</string>
 </resources>

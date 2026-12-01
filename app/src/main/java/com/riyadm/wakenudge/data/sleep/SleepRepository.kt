@@ -197,7 +197,21 @@ class SleepPrefs @Inject constructor(@ApplicationContext context: Context) {
         state.value = on
     }
 
+    private val smartWake = kotlinx.coroutines.flow.MutableStateFlow(
+        prefs.getInt(KEY_SMART_WAKE, 0).takeIf { it in com.riyadm.wakenudge.domain.sleep.SmartWake.WINDOWS } ?: 0,
+    )
+
+    /** Minutes before the next alarm that smart wake may ring; 0 is off (the default). */
+    val smartWakeMinutes: kotlinx.coroutines.flow.StateFlow<Int> = smartWake
+
+    fun setSmartWakeMinutes(minutes: Int) {
+        val value = minutes.takeIf { it in com.riyadm.wakenudge.domain.sleep.SmartWake.WINDOWS } ?: 0
+        prefs.edit { putInt(KEY_SMART_WAKE, value) }
+        smartWake.value = value
+    }
+
     private companion object {
         const val KEY_SNORING = "record_snoring"
+        const val KEY_SMART_WAKE = "smart_wake_minutes"
     }
 }
