@@ -1,6 +1,7 @@
 package com.riyadm.wakenudge
 
 import android.app.Application
+import com.riyadm.wakenudge.data.extras.RingPictureJanitor
 import com.riyadm.wakenudge.di.AppScope
 import com.riyadm.wakenudge.engine.PerAlarmSettingsCopy
 import com.riyadm.wakenudge.engine.RingController
@@ -33,6 +34,7 @@ class WakeNudgeApp : Application() {
     @Inject lateinit var torch: TorchFlasher
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var automation: AutomationBroadcaster
+    @Inject lateinit var pictureJanitor: RingPictureJanitor
 
     override fun onCreate() {
         super.onCreate()
@@ -44,6 +46,8 @@ class WakeNudgeApp : Application() {
         torch.start(appScope)
         // Tells automation apps about rings when the user switched it on; it only reads the ring, never drives it.
         runCatching { automation.start(appScope) }
+        // Alarm pictures no alarm uses any more are removed, off the main thread and away from the ring.
+        runCatching { pictureJanitor.start(appScope) }
         // Missions read this without the settings at hand: the ring screen, the still-awake screen, the editor.
         appScope.launch {
             runCatching { settings.settings.collect { MissionAccessibility.noTimedMissions.value = it.noTimedMissions } }

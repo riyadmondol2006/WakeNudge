@@ -63,6 +63,14 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!--
+            "Open an app when I dismiss it": the apps on the home screen, to choose from and to open. Only launcher apps
+            are visible this way, not every installed package (no QUERY_ALL_PACKAGES).
+        -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <!--
