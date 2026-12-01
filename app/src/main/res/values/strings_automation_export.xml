@@ -10,4 +10,7 @@
     </plurals>
     <string name="sleepexport_failed">Couldn\'t save the file. Nothing was exported.</string>
 
+    <!-- Events for automation apps -->
+    <string name="automation_switch">Tell automation apps (Tasker, Home Assistant…) when alarms ring</string>
+    <string name="automation_switch_hint">Other apps on this phone can then see when an alarm rings, is snoozed or dismissed, and its label. Nothing leaves the phone unless one of those apps sends it on.</string>
 </resources>

@@ -128,15 +128,22 @@ data class AppSettings(
      * every mission uses its screen-reader form, chains are sums and typing, and the still-awake check asks for sums.
      */
     val noTimedMissions: Boolean = false,
+    /**
+     * Send broadcasts other apps on the phone (Tasker and the like) can react to when an alarm rings, is snoozed or
+     * dismissed, and when the still-awake check passes or fails. Off by default: other apps would see the alarm labels.
+     */
+    val automationEvents: Boolean = false,
 ) {
     /**
-     * The three update fields describe this installation, not the user's alarm setup, so a backup neither carries
-     * them nor changes them: a restore must not quietly switch update checks on or off, or forget a skipped version.
+     * The three update fields and the automation-events switch describe this installation, not the user's alarm setup, so
+     * a backup neither carries them nor changes them: a restore must not quietly switch update checks on or off, forget a
+     * skipped version, or start telling other apps about alarms.
      */
     fun withUpdateStateOf(installed: AppSettings): AppSettings = copy(
         updateChecksEnabled = installed.updateChecksEnabled,
         lastUpdateCheckAt = installed.lastUpdateCheckAt,
         skippedUpdateVersion = installed.skippedUpdateVersion,
+        automationEvents = installed.automationEvents,
     )
 
     /** This settings object as a backup records it: update state back at its defaults. */

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Shield
@@ -150,6 +151,16 @@ fun SettingsScreen(nav: SettingsNav, modifier: Modifier = Modifier, viewModel: S
                     }
                     item { shape ->
                         NavRow(stringResource(R.string.settings_backup), shape, nav.backup, summary = stringResource(R.string.settings_backup_hint), icon = Icons.Outlined.Backup)
+                    }
+                    item { shape ->
+                        com.riyadm.wakenudge.ui.components.SwitchRow(
+                            title = stringResource(R.string.automation_switch),
+                            subtitle = stringResource(R.string.automation_switch_hint),
+                            icon = Icons.Outlined.Hub,
+                            checked = s.automationEvents,
+                            onCheckedChange = { on -> viewModel.update { it.copy(automationEvents = on) } },
+                            shape = shape,
+                        )
                     }
                 }
             }
