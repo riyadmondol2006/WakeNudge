@@ -1,10 +1,10 @@
 package com.riyadm.wakenudge.data.extras
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import com.riyadm.wakenudge.core.TimeSource
 import com.riyadm.wakenudge.domain.extras.RingPictureRules
@@ -29,6 +29,8 @@ import kotlinx.coroutines.withContext
  * The folder is in credential-protected storage: before the first unlock after a restart it cannot be read, and the ring
  * screen then shows without the picture.
  */
+// The platform ExifInterface reads a stream fine from API 24 and minSdk is 26: no extra library for one tag.
+@SuppressLint("ExifInterface")
 @Singleton
 class RingPictureStore @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -56,7 +58,7 @@ class RingPictureStore @Inject constructor(
                 inSampleSize = RingPictureRules.sampleSize(bounds.outWidth, bounds.outHeight, target.width, target.height)
             }
             decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@withContext null
-            val orientation = runCatching { resolver.openInputStream(uri)?.use(::exifOrientation) }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+            val orientation = runCatching { resolver.openInputStream(uri)?.use(::exifOrientation) }.getOrNull() ?: android.media.ExifInterface.ORIENTATION_NORMAL
             finished = scaledAndTurned(decoded, target, orientation)
             val name = RingPictureRules.newName()
             val folder = dir
@@ -137,20 +139,20 @@ class RingPictureStore @Inject constructor(
     }
 
     private fun exifOrientation(input: InputStream): Int =
-        ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        android.media.ExifInterface(input).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
 
     /** [source] at [target] (its stored size before turning), turned and mirrored the way the camera said it was held. */
     private fun scaledAndTurned(source: Bitmap, target: RingPictureRules.Size, orientation: Int): Bitmap {
         val matrix = Matrix()
         matrix.setScale(target.width.toFloat() / source.width, target.height.toFloat() / source.height)
         when (orientation) {
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postRotate(90f); matrix.postScale(-1f, 1f) }
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postRotate(-90f); matrix.postScale(-1f, 1f) }
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(-90f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postRotate(90f); matrix.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postRotate(-90f); matrix.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(-90f)
         }
         return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
     }
