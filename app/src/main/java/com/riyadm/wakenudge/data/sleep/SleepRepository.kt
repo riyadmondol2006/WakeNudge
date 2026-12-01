@@ -7,6 +7,7 @@ import com.riyadm.wakenudge.domain.sleep.Epoch
 import com.riyadm.wakenudge.domain.sleep.Night
 import com.riyadm.wakenudge.domain.sleep.SessionEnd
 import com.riyadm.wakenudge.domain.sleep.SessionRules
+import com.riyadm.wakenudge.domain.sleep.SleepCsv
 import com.riyadm.wakenudge.domain.sleep.SleepLimits
 import com.riyadm.wakenudge.domain.sleep.SleepStageEstimator
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -127,6 +128,12 @@ class SleepRepository @Inject constructor(
         dao.observeLastFinished().distinctUntilChanged().mapLatest { it?.let { s -> toNight(s) } }.flowOn(Dispatchers.Default)
 
     fun observeHasAny(): Flow<Boolean> = dao.observeCount().map { it > 0 }.distinctUntilChanged()
+
+    /** Every finished night, with how many of its snore clips are kept, for "Export my nights". No audio. */
+    suspend fun exportRows(): List<SleepCsv.Row> = withContext(Dispatchers.Default) {
+        val clips = dao.allClips().groupingBy { it.sessionId }.eachCount()
+        dao.finishedBefore(Long.MAX_VALUE).map { SleepCsv.Row(toNight(it), clips[it.id] ?: 0) }
+    }
 
     suspend fun night(sessionId: Long): NightDetail? = withContext(Dispatchers.Default) {
         val s = dao.session(sessionId)?.takeIf { it.endedAt != null } ?: return@withContext null

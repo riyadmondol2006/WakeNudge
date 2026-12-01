@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
@@ -148,6 +149,15 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
 
     val startPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (needsActivityPermission(context)) askActivity = true else startTracking()
+    }
+    val hasNights by viewModel.hasNights.collectAsStateWithLifecycle()
+    // The user picks where the file goes (Storage Access Framework): no storage permission, nothing written anywhere else.
+    val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            viewModel.export(uri) { count ->
+                message = if (count == null) res.getString(R.string.sleepexport_failed) else res.getQuantityString(R.plurals.sleepexport_done, count, count)
+            }
+        }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.setRecordSnoring(granted)
@@ -266,6 +276,21 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                             NightNumbers(night)
                             if (night.summary.hasEstimate && night.summary.latencyMs != null) StageLegend(summary = night.summary)
                             FilledTonalButton(onClick = { nightOpen = night.sessionId }) { Text(stringResource(R.string.sleeptrack_view_night)) }
+                        }
+                    }
+                }
+                if (hasNights) {
+                    item {
+                        SettingsGroup {
+                            item { shape ->
+                                SettingRow(
+                                    title = stringResource(R.string.sleepexport_row),
+                                    subtitle = stringResource(R.string.sleepexport_row_hint),
+                                    icon = Icons.Outlined.FileDownload,
+                                    shape = shape,
+                                    onClick = { runCatching { exportTo.launch(viewModel.exportFileName()) }.onFailure { message = res.getString(R.string.sleepexport_failed) } },
+                                )
+                            }
                         }
                     }
                 }

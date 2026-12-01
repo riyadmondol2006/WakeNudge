@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Export my nights (Track my sleep) and events for automation apps (Settings). -->
+<resources>
+    <!-- Export my nights -->
+    <string name="sleepexport_row">Export my nights</string>
+    <string name="sleepexport_row_hint">A spreadsheet file (CSV) of your sleep history: times, stages, scores. No sound. It goes wherever you save it.</string>
+    <plurals name="sleepexport_done">
+        <item quantity="one">Saved %d night</item>
+        <item quantity="other">Saved %d nights</item>
+    </plurals>
+    <string name="sleepexport_failed">Couldn\'t save the file. Nothing was exported.</string>
+
+    <!-- Events for automation apps -->
+    <string name="automation_switch">Tell automation apps (Tasker, Home Assistant…) when alarms ring</string>
+    <string name="automation_switch_hint">Other apps on this phone can then see when an alarm rings, is snoozed or dismissed, and its label. Nothing leaves the phone unless one of those apps sends it on.</string>
+</resources>
