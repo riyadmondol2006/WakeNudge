@@ -61,6 +61,7 @@ import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
 import com.riyadm.wakenudge.domain.model.MissionConfig
 import com.riyadm.wakenudge.domain.model.MissionType
 import com.riyadm.wakenudge.missions.focus.FocusMission
+import com.riyadm.wakenudge.missions.light.LightMission
 import com.riyadm.wakenudge.missions.math.MathMission
 import com.riyadm.wakenudge.missions.memory.MemoryMission
 import com.riyadm.wakenudge.missions.nfc.NfcMission
@@ -281,7 +282,7 @@ private fun BackupMission(config: MissionConfig, reason: FallbackReason, index: 
         FallbackReason.BROKEN_SETUP -> stringResource(R.string.mission_backup_why_broken, name)
         FallbackReason.CAMERA_FAILED -> stringResource(R.string.mission_backup_why_camera)
         FallbackReason.CAMERA_DARK -> stringResource(R.string.mission_backup_why_dark)
-        FallbackReason.SENSOR_SILENT -> stringResource(R.string.mission_backup_why_sensor)
+        FallbackReason.SENSOR_SILENT -> stringResource(if (config.type == MissionType.LIGHT) R.string.mission_light_backup_why else R.string.mission_backup_why_sensor)
         FallbackReason.PERMISSION_REFUSED -> stringResource(R.string.mission_backup_why_permission, name)
         FallbackReason.NFC_OFF -> stringResource(R.string.mission_backup_why_nfc)
     }
@@ -323,6 +324,7 @@ private fun MissionContent(config: MissionConfig, onInteraction: () -> Unit, onD
             MissionType.PUZZLE -> PuzzleMission(config, onInteraction, onDone)
             MissionType.PHOTO -> PhotoMission(config, onInteraction, onDone)
             MissionType.FOCUS_TAP -> FocusMission(config, onInteraction, onDone)
+            MissionType.LIGHT -> LightMission(config, onInteraction, onDone)
     }
 }
 

@@ -253,6 +253,15 @@ private fun MissionCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                         )
                     }
+                    if (mission.type == MissionType.LIGHT) {
+                        // The level is all there is to set: how bright, and for how long.
+                        Text(
+                            stringResource(lightLevel(mission.difficulty)) + " " + stringResource(R.string.mission_light_level_lit_room),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
             if (mission.type == MissionType.PUZZLE) {
@@ -265,7 +274,8 @@ private fun MissionCard(
                 }
             }
             val range = countRange(mission.type)
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            // A mission whose count cannot change (the light) shows no stepper rather than a dead one.
+            if (range.max > range.min) Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 StepperRow(
                     title = stringResource(countLabel(mission.type)), valueText = mission.count.toString(),
                     onMinus = { onChange(mission.copy(count = (mission.count - range.step).coerceAtLeast(range.min))) },
@@ -361,6 +371,7 @@ private fun countRange(type: MissionType) = when (type) {
     MissionType.SQUATS -> CountRange(3, 30, 1)
     MissionType.PUZZLE, MissionType.QR_BARCODE, MissionType.NFC, MissionType.PHOTO -> CountRange(1, 3, 1)
     MissionType.FOCUS_TAP -> CountRange(1, 5, 1)
+    MissionType.LIGHT -> CountRange(1, 1, 1)
 }
 
 private fun countLabel(type: MissionType) = when (type) {
@@ -378,6 +389,12 @@ private fun mathExample(d: Difficulty) = when (d) {
     Difficulty.EASY -> R.string.mission_math_example_easy
     Difficulty.MEDIUM -> R.string.mission_math_example_medium
     Difficulty.HARD -> R.string.mission_math_example_hard
+}
+
+private fun lightLevel(d: Difficulty) = when (d) {
+    Difficulty.EASY -> R.string.mission_light_level_easy
+    Difficulty.MEDIUM -> R.string.mission_light_level_medium
+    Difficulty.HARD -> R.string.mission_light_level_hard
 }
 
 private fun difficultyLabel(d: Difficulty) = when (d) {
