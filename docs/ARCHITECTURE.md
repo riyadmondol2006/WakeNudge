@@ -482,8 +482,8 @@ schemas; the same rule applies to them from their first change.
 `WakeNudgeDatabase` is at **version 6**. `Migrations.V5_TO_V6` adds two nullable `TEXT` columns to `alarms`,
 `afterDismissApp` and `ringBackground`, and changes nothing else; every alarm keeps its values and gets neither.
 `MigrationDefaultsTest` checks on the JVM that the exported schemas differ by exactly those two columns, and
-`DatabaseMigrationTest.version5To6KeepsEveryAlarmWithNoAppAndNoPicture` migrates a real version-5 database (instrumented;
-compiled, not yet run on a device). In a backup file both are only names: `BackupSanitizer` keeps a package name that
+`DatabaseMigrationTest.version5To6KeepsEveryAlarmWithNoAppAndNoPicture` migrates a real version-5 database (instrumented; passed
+on a Pixel 6). In a backup file both are only names: `BackupSanitizer` keeps a package name that
 passes `AppPackages.isValid` and a picture name that passes `RingBackgrounds.isValidName` and drops anything else, so a
 hostile file cannot point at a path outside `ring_backgrounds/`; an older file without them restores with neither.
 

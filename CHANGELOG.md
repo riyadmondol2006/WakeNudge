@@ -6,8 +6,10 @@ Releases are built and published automatically from `main` and numbered `MAJOR.M
 
 ## Smart wake, a light mission, a picture and an app per alarm, automation events and sleep export
 
-What people most often choose other alarm apps for, built offline and without an account. None of it has run on a phone
-yet: the JVM tests pass, and [docs/TESTING.md](docs/TESTING.md) lists what still has to be checked on a device.
+What people most often choose other alarm apps for, built offline and without an account. Checked on a Pixel 6: smart
+wake's early ring through the real trigger, a ring with a picture over the lock screen, the app opening after a
+dismissal, the light mission's live reading, and the database update on real alarms; [docs/TESTING.md](docs/TESTING.md)
+lists that and what is still to check.
 
 ### Added
 - **Smart wake**, off by default, on Track my sleep: while a night is tracked, the next alarm may ring up to 10, 20 or 30
@@ -28,6 +30,11 @@ yet: the JVM tests pass, and [docs/TESTING.md](docs/TESTING.md) lists what still
   Off by default
 - Export my nights: Track my sleep can save every tracked night as a CSV file (times, stages, score), wherever you
   choose. No sound is included
+
+### Fixed
+- **The buttons under an alarm picture were hard to read.** On a phone whose ring screen ends in a light colour,
+  Emergency, the way out and the snooze notice were drawn in dark brown, which nearly vanished on the darkened picture.
+  Over a picture they now use the theme's colour only when it stays readable, and white otherwise. Found on the Pixel 6
 
 ### Changed
 - The alarm database is at version 6: two empty columns per alarm, the app to open and the picture's file name. The
