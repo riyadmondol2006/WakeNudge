@@ -333,6 +333,9 @@ Pixel 6, debug build, 1 December 2026.
 - **The light mission**: offered in the picker with its note; the preview read the real sensor (4 of 80 lux, "Too
   dark") and, in a steady dim room, did not fall back to the backup mission after 20 seconds. Passing it with a room
   light is still to check.
+- **The minified release build**: onboarding, the Sleep screen's score card, Track my sleep with the smart wake choices,
+  the automation switch (the app logged that it started sending), and the app chooser worked; an alarm with Calculator
+  chosen rang over the lock screen and Calculator opened after the dismissal. No crash in the log.
 - The alarm volume was restored to its earlier level after every ring.
 
 ### Earlier device runs
