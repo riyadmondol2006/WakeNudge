@@ -27,6 +27,7 @@ import com.riyadm.wakenudge.domain.repository.GroupRepository
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.domain.scheduling.EditLock
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.usecase.ActionResult
 import com.riyadm.wakenudge.domain.usecase.AlarmActions
 import android.content.Context
@@ -340,7 +341,8 @@ class AlarmEditViewModel @Inject constructor(
             // Setting a time or schedule means "ring for me" (enable) and replaces a pending "skip next"; fixing a typo
             // in the label of an alarm the user switched off must not quietly turn it back on.
             val scheduleChanged = current == null || current.hour != d.hour || current.minute != d.minute ||
-                current.repeatDaysMask != d.repeatDaysMask || current.oneTimeEpochDay != d.oneTimeEpochDay
+                current.repeatDaysMask != d.repeatDaysMask || current.oneTimeEpochDay != d.oneTimeEpochDay ||
+                !RepeatRule.samePattern(current, RepeatRule.normalized(d))
             val toSave = if (current == null) {
                 d.copy(id = 0, enabled = true, skipEpochDay = null)
             } else {
