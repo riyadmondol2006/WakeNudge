@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 1 December 2026_
+_Last updated: 9 December 2026_
 
 **WakeNudge: Alarm Clock** ("WakeNudge", "the app") is a free, open-source alarm clock. This policy explains what the
 app does with information. Short version: **everything stays on your phone.**
@@ -16,9 +16,10 @@ app does with information. Short version: **everything stays on your phone.**
 - There are **no accounts, no ads, no analytics, no crash reporting, no advertising ID and no tracking** of any kind.
 - No third-party SDK that collects data is included. The only libraries are open-source Android and Kotlin libraries
   for the user interface, storage, camera and barcode decoding, all running on the device.
-- **Microphone:** used only by sleep tracking, only if you switch on "Record snoring" (off by default). Listening happens
-  on the phone; at most three short clips a night are kept, on the phone, for 7 days. See "Sleep tracking and the
-  microphone" below.
+- **Microphone:** used by sleep tracking only if you switch on "Record snoring" (off by default), and by the alarm
+  sound picker only while you record your own alarm sound, after you tap Record. Listening happens on the phone; at most
+  three short snore clips a night are kept, for 7 days, and a recording you make is kept as the alarm's sound until no
+  alarm uses it. See "Sleep tracking and the microphone" and "Recording your own alarm sound" below.
 - **Events for automation apps:** off by default. If you switch them on, any app on your phone can receive when an alarm
   rings, is snoozed, dismissed or missed, with its label. See "Events for automation apps" below.
 - We (the developer) receive no data from the app, so we hold nothing about you.
@@ -32,6 +33,8 @@ created by you using the app and is used only to make the app work:
 |---|---|
 | Your alarms (times, labels, repeat days, sounds, missions), groups, timers, world clocks, exception dates and settings | So your alarms work |
 | References to sound files you picked (the file's address, not a copy) | So the alarm can play your own music |
+| Alarm sounds you record (up to 30 seconds each, compressed), in `files/recorded_sounds/` | So the alarm can play your voice. Made only when you tap Record. Kept in the app's private storage, deleted once no alarm, default sound or timer uses it (a take never used is deleted after a day). **Never part of a backup** (the backup holds only the recording's address) |
+| Your sleep need (5 to 11 hours, set on the sleep debt card) | To work out your sleep debt on the phone from your tracked nights. An existing setting, part of the backup file |
 | Alarm history (when each alarm rang, snoozed, was dismissed or missed, how many missions were done, and whether a backup mission, a way out, an Emergency pause, a restart, a mute or a return to the alarm screen happened) | The Report tab's wake-up report, streaks and "How it went" |
 | While an alarm rings: a copy of that alarm and its progress (snoozes used, missions done) | So a ring that is killed or cut short by a restart comes back as it was. Removed when the ring ends, and never part of a backup |
 | For about a week: why recent alarms rang late or not at all (force stopped, phone off, restarted), worked out from the history and from what Android reports about how the app last stopped | To tell you at the next start, and in Alarm health. Never part of a backup |
@@ -51,8 +54,8 @@ created by you using the app and is used only to make the app work:
 Alarm data is kept in device-protected storage so alarms can ring after a restart before you unlock your phone. Habits
 are kept there too, so their reminders can be set again after a restart. Sleep nights and snore clips are kept in
 credential-encrypted storage instead: they stay encrypted until you unlock the phone after it starts, and nothing reads
-them before then. Ring pictures are kept there too, so before the first unlock after a restart an alarm rings without its
-picture.
+them before then. Ring pictures and recorded alarm sounds are kept there too, so before the first unlock after a restart an alarm rings
+without its picture, and an alarm with a recorded sound rings with the built-in tone instead.
 
 None of this is collected or transmitted by the app, and none of it is shared, except the alarm events described under
 "Events for automation apps" if you switch them on. Step counts, squat counts and other sensor readings used
@@ -85,16 +88,31 @@ Only when you tap Start, WakeNudge reads the phone's motion sensor and keeps, fo
 how much the phone moved; the readings themselves are never stored. Sleep stages are an estimate worked out from those
 numbers (and from sound, if Record snoring is on), not a measurement and not medical advice.
 
-If you switch on "Record snoring" (off by default; the microphone permission is asked for only then), the app also uses
+If you switch on "Record snoring" (off by default; the microphone permission is asked for then), the app also uses
 the microphone while tracking runs: it measures how loud the room is every 30 seconds and listens for snoring on the
 phone, with no model download. It keeps at most three short clips (10 seconds or less) a night, compressed, in the app's
 private storage. The microphone stops the moment an alarm starts ringing and stays off for the rest of that night, and
 the tracking notification says while it is on. Android also shows its own microphone indicator. Nothing is sent
 anywhere, and a clip leaves the phone only if you tap its Share button.
 
+**Sleep debt** is worked out on the phone from the nights already stored and the sleep need you set; it is an estimate
+from movement, for comparing your own weeks, not medical advice. **Breathe** uses no sensor and no microphone, plays no
+sound, and keeps nothing once the page closes.
+
 **Smart wake** (off by default) uses the same movement numbers, on the phone, while tracking runs: when you move after
 having slept, within the window you chose before your next alarm, it rings that alarm early. It is a rule of thumb from
 movement, not a measurement of sleep stages. Nothing is stored for it beyond the window you chose.
+
+## Recording your own alarm sound
+
+In an alarm's sound picker, "Record my own…" uses the microphone **only after you tap Record**, only while the recorder
+is on screen, and for at most 30 seconds. The microphone permission is asked for on that first tap; if you decline,
+nothing is recorded and the recorder says so. It never records while an alarm rings or sleep tracking runs, and a take
+stops, and is thrown away, the moment a ring starts or you leave the app. The take is levelled and compressed on the phone
+and kept in the app's private storage (`files/recorded_sounds/`), which other apps cannot read; a take you do not use is
+deleted, at the latest a day later. A recording in use stays until no alarm, default sound or timer uses it any more, then it is deleted. Recordings
+are **never part of a backup** and are never sent anywhere; a backup holds only the recording's address, so on another
+phone the alarm rings with the built-in tone.
 
 ## Events for automation apps
 
@@ -139,8 +157,8 @@ A backup is a JSON file that **you** create and **you** choose where to save, th
 WakeNudge does not upload it and keeps no copy. It contains your alarms (including labels and, for missions, the
 QR text, NFC tag identifier, photo fingerprint and thumbnail, the package name of an app to open, and the file name, not
 the picture, of a ring picture), groups, world clocks, exception dates, settings, your
-habits and the days you ticked them, and optionally your history. It never contains sleep nights, snore clips, ring pictures or the
-sleep-sounds mix. Anyone who can read that file can read those things, so store it accordingly. The same applies
+habits and the days you ticked them, and optionally your history. It never contains sleep nights, snore clips, ring pictures, recorded
+alarm sounds (only their address) or the sleep-sounds mix. Anyone who can read that file can read those things, so store it accordingly. The same applies
 to the Alarm health diagnostics export if you choose to share it; that report contains counts, reliability-related
 settings and engine events, and no alarm names or labels.
 

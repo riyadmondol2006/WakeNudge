@@ -105,6 +105,7 @@ and AMOLED themes.
 | **Twelve wake-up missions** | Math, memory, typing, QR/barcode, NFC, shake, steps, squats, puzzles, photo matching, Focus Tap and turning on the light. Chain several, pick the difficulty, preview each one, or let the alarm ask for a different one each morning so none becomes a habit. |
 | **Still-awake check** | Dismissed and went back to sleep? WakeNudge asks "Still awake?" a few minutes later and rings again if you do not answer. On Hard and No mercy a button isn't enough: you play a round of Focus Tap, or walk 30 steps. It survives restarts. |
 | **Loud, then louder** | An **Extra Loud strength**, a volume ramp of up to 10 minutes, and a sound that intensifies after 40 seconds without interaction. From Normal up, turning the volume down while it rings doesn't stick. A separate **backup alarm** rings later if nothing happens. |
+| **Shift rotas and naps** | Repeat an alarm every 2, 3 or 4 weeks, or as days on, days off (1 to 14 each) from a start date, and see the next five rings before you save. The **Nap** button beside Add sets a one-time alarm in 15 to 90 minutes, with Undo. |
 | **Hard to wriggle out of** | Snooze limits (optionally shrinking), hold-to-dismiss and an edit lock up to 12 hours before the alarm that also covers vacation, profiles, exception days and restoring a backup. Leave the alarm screen and it comes back in about a second, once you allow "Display over other apps". Restart the phone and the alarm rings again, at full volume with no snooze. A mission your phone cannot do (no camera, refused permission, a dead sensor, a black camera) is replaced by a **backup mission**, never skipped. **Settings, Protection** walks you through the setup, a rehearsal of the alarm and optional device admin, which stops a half-asleep force stop or uninstall. |
 | **Always an exit** | **Emergency**, on every ring, pauses the alarm for a call. The way out without the mission is there unless you remove it yourself. See [What it can't stop](#what-it-cant-stop) for the rest. |
 | **Alarm Health and test alarm** | Checks notifications, full-screen permission, exact alarms, battery restrictions, Do Not Disturb and audio routing, explains each fix, and rings a real test alarm. |
@@ -115,6 +116,7 @@ and AMOLED themes.
 | **Smart wake** | Off by default. While a night is tracked, your next alarm may ring up to 10, 20 or 30 minutes early, the first time you move after having slept. It is a rule of thumb from movement, not a measurement of sleep stages, and the alarm never rings later than you set it. |
 | **Your picture, then your app** | Per alarm: your own picture behind the ring screen, darkened so the text stays readable, and an app that opens once you dismiss it (a podcast, the news, your to-do list). |
 | **Events for automation apps** | Off by default. Switched on, Tasker, Home Assistant and similar apps on the phone can react when an alarm rings, is snoozed, dismissed or missed. Nothing leaves the phone unless such an app sends it on. |
+| **Sleep debt and Breathe** | After 5 tracked nights the Sleep screen shows your sleep debt: how far your tracked sleep fell short of the sleep need you set (5 to 11 hours) over the last 14 days. An estimate from movement, not medical advice. Breathe paces slow, box or 4-7-8 breathing for 1, 3 or 5 minutes with a growing and shrinking circle, silently, and closes if an alarm rings. |
 | **Sleep sounds** | Rain, ocean, fan, three kinds of noise and more, made on the phone. Mix up to three with your own audio file, and let a timer fade them out, or stop them before your next alarm. Any ring stops them. |
 | **Habits** | Up to 30 habits with their own days, streaks, quiet reminders and a weekly view. They go into your backup file. |
 | **Material You design** | Dynamic colour, light, dark and AMOLED themes, large-text and right-to-left support, TalkBack labels, layouts that adapt to the window size. Alarm options are grouped into collapsible categories with a one-line summary of each, and Settings is a short grouped list. |
@@ -151,6 +153,11 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
 
 **Alarms and schedules**
 - Unlimited alarms with labels, repeat days, one-time dates and delete-after-use
+- Repeat patterns under the day chips ("Pattern"): every week, every 2, 3 or 4 weeks from a start date, or days on, days
+  off (1 to 14 each) from the first day on, with "Next rings" listing the next five. Skip next, vacation, holidays and
+  exception days apply on top; a rota is not shifted by them
+- A Nap button on the alarm list: 15, 20, 30, 45, 60 or 90 minutes, an ordinary one-time alarm labelled "Nap" that rings
+  through vacation and exception days, takes your default level up to Normal and deletes itself once dismissed
 - Profiles (Work, Weekend, ...), skip next ring, vacation mode, holiday and calendar exceptions, upcoming-alarm heads-up
 - Each alarm is **Easy, Normal, Hard or No mercy**, each explained in one line; the rest is under More options in collapsible groups (volume and vibration, snooze, stopping it, if I try to get out of it, voice and light, still up?, schedule rules) with a live summary of each; settings is a grouped hub
 - Bedtime reminders and a sleep planner (wake-up time or bedtime from 90-minute sleep cycles)
@@ -170,6 +177,9 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
 
 **Sound**
 - 20 bundled tones in gentle, standard and loud tiers, eight of them original looping music tracks, each loudness-normalised to its target level (plus two internal ones for the intensify layer and backup alarms), or your own local music. Tapping a tone plays it right away
+- Record your own alarm sound in the sound picker ("Record my own…"): up to 30 seconds, levelled on the phone, refused
+  when too short or too quiet. Kept on the phone, never in a backup; when it cannot be played (before the first unlock
+  after a restart, or on another phone after a restore) the built-in tone rings instead
 - Random tone per ring, strong vibration patterns or your own recorded rhythm
 - Offline spoken announcements with the phone's text-to-speech engine
 - Sunrise mode (the screen brightens gradually), a separate backup alarm, and an optional torch that flashes once a second
@@ -185,6 +195,9 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
   Android's file picker
 - Sleep sounds play on the media volume, never the alarm stream, and stop when headphones disconnect. Timer from 15 to 90
   minutes or until your next alarm, with a 30-second fade
+- Sleep debt over the last 14 days, from tracked nights only (naps on those days count), shown after 5 tracked nights,
+  with the sleep need set on the card. Breathe: slow (4 in, 6 out), box or 4-7-8, 1, 3 or 5 minutes, no sound, a text
+  countdown instead of the circle with animations off or a screen reader on; the screen stays on only during a session
 - Habits: tick today or the six days before, see your current and best streak, and get reminders as ordinary
   notifications with a Done button, never a ring
 
@@ -194,8 +207,8 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
 
 **Data**
 - Local backup and restore to a JSON file you choose, with validation and a preview before anything is replaced. It holds
-  your alarms, settings and habits; sleep nights, snore clips and ring pictures are never in it (an alarm's picture and
-  app are kept only by name)
+  your alarms, settings and habits; sleep nights, snore clips, ring pictures and recorded alarm sounds are never in it (an
+  alarm's picture and app are kept only by name, a recorded sound only by its address)
 </details>
 
 ## How it stays reliable
@@ -266,7 +279,8 @@ WakeNudge makes getting back to sleep hard. It can't make it impossible, and no 
 No accounts, no ads, no analytics, no crash reporting, no tracking SDKs. Alarms, history, settings, habits and sleep
 nights are stored only in the app's private storage on your phone. Permissions such as camera, step counter, microphone
 and calendar are requested only when you use the feature that needs them ([every permission, and why](docs/PERMISSIONS.md)).
-The microphone is used only by sleep tracking, and only if you switch on snore recording. Events for automation apps are
+The microphone is used only by sleep tracking if you switch on snore recording, and by the sound picker while you record
+your own alarm sound. Events for automation apps are
 off by default; switched on, any app on the phone can receive when an alarm rings and its label.
 
 WakeNudge holds one network permission, `INTERNET`, for an **update popup** that checks GitHub at most once an hour for

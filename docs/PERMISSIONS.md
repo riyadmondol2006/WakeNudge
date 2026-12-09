@@ -40,7 +40,7 @@ manifest (`app/src/main/AndroidManifest.xml`) too.
 | `POST_NOTIFICATIONS` | The ring notification with Snooze and Dismiss, timer and bedtime notifications; the sleep-tracking and sleep-sounds notifications; habit reminders | Onboarding, final step. Also when a habit reminder is saved, and optionally when sleep tracking starts, if not yet granted |
 | `CAMERA` | QR/barcode mission, photo mission | First time you set up or run one of those missions |
 | `ACTIVITY_RECOGNITION` | Steps mission (hardware step counter); a "Still awake?" check that asks for proof reads the counter's total when it starts and when it is due, to pass on its own after 30 steps. Sleep tracking on Android 14+: Android requires it before a `health` foreground service may start. There it is only used to feel movement in bed, on the phone | First time you set up or run the steps mission. Declining is fine: the steps mission can count with the motion sensor instead, and the check is then answered with a round of Focus Tap. For sleep tracking, when Start is tapped on Android 14+; declined, a dialog explains why and opens App info, and tracking does not start |
-| `RECORD_AUDIO` | Sleep tracking's optional "Record snoring" (off by default): the room's sound level and snore detection on the phone, and at most 3 clips of 10 s or less a night, deleted after 7 days. Used only while tracking runs, stopped the moment any ring starts, and not used again that night | Only when Record snoring is switched on; declined, the switch stays off with a message. Never otherwise |
+| `RECORD_AUDIO` | Sleep tracking's optional "Record snoring" (off by default): the room's sound level and snore detection on the phone, and at most 3 clips of 10 s or less a night, deleted after 7 days. Used only while tracking runs, stopped the moment any ring starts, and not used again that night. Also the sound picker's "Record my own…" (`MicTake`): a take of at most 30 s, only while the recorder is on screen and after a tap on Record, never while anything rings or sleep tracking runs, stopped the moment a ring starts or the app leaves the foreground; no service, no foreground-service type | When Record snoring is switched on, or on the first tap of Record in the sound recorder; declined, the switch stays off with a message (or the recorder says so and offers App settings). Never otherwise |
 | `READ_CALENDAR` | Optional: treat all-day events in calendars you pick (for example public holidays) as exception days. Only event start and end are read, never titles or descriptions | When you switch on calendar exceptions in Settings |
 
 If you decline a permission, the feature that needs it explains what is missing, and during an alarm a mission that can no
@@ -86,6 +86,17 @@ in the switch's text. The actions are `com.riyadm.wakenudge.action.ALARM_RINGING
 Smart wake, the light mission, the picture and app per alarm, the automation events and the sleep export added **no
 permission** to the manifest; the launcher `<queries>` entry is their only manifest change.
 
+Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm added **no permission and no
+component**. The recorder reuses `RECORD_AUDIO` in the foreground only (above), and the manifest changed only in a
+comment. A recorded sound is a file in the app's own `files/recorded_sounds/`, played by the ring engine from a `file://`
+URI inside the app's process, so it needs no storage permission and no `FileProvider`. Breathe keeps the screen on with
+`View.keepScreenOn` during a session only, which needs no permission and takes no wake lock.
+
+Checks on the microphone: `ReleaseReadinessTest` fails if any service other than sleep tracking gains the
+`microphone` type, and `RecordedSoundGuardTest` fails if any code other than sleep tracking's `SoundMonitor` and the
+recorder's `MicTake` opens the microphone (constructs an `AudioRecord`), or if anything but the recorder's view model uses
+`MicTake`.
+
 ## Exported components and who can call them
 
 Only these components are exported; each was reviewed for a hostile or spoofed caller. `ReleaseReadinessTest` fails if the
@@ -122,7 +133,9 @@ device-protected storage and a raw copy would show alarms that Android has not b
 "onboarding done" flag without the permissions, and would carry a camera fingerprint that belongs to the old phone.
 The in-app backup file (validated, then re-armed on restore) is the supported way to move to a new phone. It carries
 alarms, settings and habits (`habits.db`), never sleep nights and clips (`sleep.db` and `noBackupFilesDir/sleep_clips/`)
-or the last sleep-sounds mix (`sleep_sounds.db`). Ring pictures (`files/ring_backgrounds/`) are not in it either: an
+or the last sleep-sounds mix (`sleep_sounds.db`), and never a recorded alarm sound (`files/recorded_sounds/`): an alarm
+carries only the recording's URI, which works only on the phone that made it; elsewhere the ring falls back to the
+built-in tone. Ring pictures (`files/ring_backgrounds/`) are not in it either: an
 alarm carries only the picture's file name and the package name of the app it opens, each dropped on restore when it is
 not well formed (`RingBackgrounds.isValidName`, `AppPackages.isValid`), so a hostile file cannot point outside that
 folder. The automation setting is not in the backup, so a restore cannot switch it on.

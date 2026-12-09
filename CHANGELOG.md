@@ -4,6 +4,64 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 Releases are built and published automatically from `main` and numbered `MAJOR.MINOR.N`, where `N` is the commit count
 (see [docs/RELEASING.md](docs/RELEASING.md)); the notes of each GitHub release list the commits it contains.
 
+## Rotating repeats, your own recorded alarm sound, sleep debt, Breathe and a nap alarm
+
+Four additions for shift workers, people who wake best to a familiar voice, and the Sleep screen, built offline and
+without an account. None of it has run on a phone yet: the JVM tests pass, and [docs/TESTING.md](docs/TESTING.md) lists
+what still has to be checked on a device.
+
+### Added
+- Repeat an alarm **every 2, 3 or 4 weeks**, or as **days on, days off** (1 to 14 each), from a start date. Set it with
+  "Pattern" under the day chips; "Next rings" shows the next five rings before you save. Alarm cards and widgets say the
+  pattern, for example "Every 2 weeks: Mon, Wed" or "4 days on, 4 off"
+- **Record your own alarm sound**: in the sound picker, "Record my own…" records up to 30 seconds, levels it, and refuses
+  a take that is too short or too quiet. The recording stays on the phone and is never in a backup; when it cannot be
+  played (before the first unlock after a restart, or after a restore on another phone), the built-in tone rings
+- **Sleep debt** on the Sleep screen: how far your tracked sleep fell short of your sleep need over the last 14 days,
+  from tracked nights only (naps on those days count). Shown after 5 tracked nights. Change your sleep need there, from 5
+  to 11 hours. An estimate from movement for comparing your own weeks, not medical advice
+- **Breathe** on the Sleep screen: slow (4 in, 6 out), box or 4-7-8 breathing for 1, 3 or 5 minutes, with a circle that
+  grows and shrinks, or a text countdown with animations off or a screen reader on. No sound; a soft vibration on each
+  change if Haptic feedback is on. The screen stays on only during the session, and the page closes if an alarm or a
+  timer rings
+- **Nap alarm**: a Nap button beside Add alarm sets a one-time alarm in 15 to 90 minutes, with Undo. It rings even while
+  alarms are paused or on a day off, uses your default level up to Normal, and deletes itself when you dismiss it
+
+### Changed
+- The alarm database is at version 7: four columns per alarm for the repeat pattern. Every existing alarm keeps
+  repeating every week as before
+- Rotating missions now change ring by ring for alarms with a repeat pattern
+- A new repeat pattern or start date counts as a schedule change: like new days, it clears a pending "skip next", switches
+  the alarm on, and is refused while the alarm's edit lock is on
+- A backup file carries the repeat pattern. A pattern that is incomplete or out of range restores as every week, which
+  rings more often, never less; an older file restores every alarm as every week
+- The restore warning about sounds from the old device now counts recorded sounds too
+
+### Privacy and permissions
+- No new permission and no new component. The microphone permission, until now used only by sleep tracking's optional
+  Record snoring, is also asked for on the first tap of Record in the sound recorder. The recorder uses the microphone
+  only while it is on screen and you have tapped Record, never while an alarm rings or sleep tracking runs, and stops the
+  moment a ring starts
+- A recorded sound is kept in the app's private storage, is never part of a backup (the backup holds only its address),
+  and is deleted once no alarm, default sound or timer uses it (a take never used is deleted after a day). See
+  [PRIVACY.md](PRIVACY.md) and [docs/PERMISSIONS.md](docs/PERMISSIONS.md)
+- Sleep debt is worked out on the phone from the tracked nights already there and the sleep need you set (an existing
+  setting, already part of the backup file); sleep nights are still never in a backup
+
+### Known limits
+- An older version of the app, restoring a backup made by this one, ignores the repeat pattern: an every-N-weeks alarm
+  becomes weekly and a days-on, days-off alarm rings every day. Holidays and exception days do not shift a rota; an "on"
+  day that is a holiday is skipped. The start date can be at most a year back or a year ahead, and weeks are 7-day blocks
+  from the start date whatever the "week starts on" setting
+- A recorded sound does not play before the first unlock after a restart (the built-in tone rings instead), there is one
+  recording per alarm with no trimming, and it is not offered for the timer sound. The too-quiet line and the levelling
+  were reasoned, not tuned on real phones
+- Sleep debt only counts tracked nights, so nights slept without tracking can make it look better or worse than your
+  real fortnight. Leaving the Breathe page (Home, the power button, another app) ends the session
+- In the repeated hour of a fall-back clock change a nap can ring up to an hour early, or late when no earlier minute is
+  left. A nap that is not dismissed (Emergency stop, ring timeout, missed) stays in the list switched off, like any
+  one-time alarm
+
 ## Smart wake, a light mission, a picture and an app per alarm, automation events and sleep export
 
 What people most often choose other alarm apps for, built offline and without an account. Checked on a Pixel 6: smart

@@ -4,10 +4,10 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 
 | Layer | Where it runs | What it proves |
 |---|---|---|
-| **JVM unit tests** (1167, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV |
+| **JVM unit tests** (1271, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (151, with the migration, update-state and widget tests, the 7 sleep and habit storage tests, and the 3 smart wake tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (91, 22 of them for the update popup and the About screen, one for sleep sounds, and `RingPictureUiTest`) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (156, with the migration, update-state and widget tests, the 7 sleep and habit storage tests, the 3 smart wake tests, and 5 that have not run on a device yet: the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (95, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, and the 4 of `BreatheUiTest`, which have not run on a device yet) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -257,6 +257,53 @@ check was added after the device run (`RingScrimTest`, 5), taking the JVM count 
   night, ISO times across a DST change, seconds kept and milliseconds dropped, no-estimate, short and no-sleep nights,
   rounding, order, CRLF, RFC 4180 escaping, the formula guard, the file name, plain ASCII.
 
+## Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm
+
+104 new JVM tests, from 1167 to 1271 (counted from the result XML). The repeat, recorded-sound and nap tests were
+written before the code they test and seen failing first (against a stub, or before the code existed). The instrumented tests of this round compile
+(`:app:compileDebugAndroidTestKotlin`) and **have not run on a device**; nothing in this section has.
+
+- **Rotating repeats**. `RepeatRuleTest` (13): blocks counted from the start date, cycles, nothing before the start date,
+  15 corrupt combinations reading as weekly, the limits, `normalized`, `ringIndex` counting rings one by one (including a
+  start date in the middle of a week), `samePattern` and the editor helpers. `NextTriggerCalculatorTest` (+12): the
+  default fields give exactly the old weekly result for all 127 masks from four starting points (a year end, a leap year,
+  a DST week in New York) over the whole 400-day horizon, compared with a separate copy of the old rule, and `next()` day
+  by day for 400 days for three masks; 12 corrupt alarms give exactly the weekly list; every 2, 3 and 4 weeks across the
+  new year, start dates in the future and the past, days on and days off across the new year, the longest patterns inside
+  the horizon even after 3 weeks of exception days, the spring-forward gap and fall-back overlap in New York, skip next,
+  exception days, vacation ending on an off day, and a one-time alarm with stray fields. `MissionRotationTest` (+1): every
+  2 weeks, every 4 weeks, 7 on 7 off and 3 on 4 off never repeat a mission on two rings in a row.
+  `BackupSanitizerTest` (+2), `LockCoverageTest` (+2), `HardnessPresetsTest` (+1) and `WidgetLogicTest` (+1); the shared
+  backup `Sample` gains an every-2-weeks and a 4-on-4-off alarm, so every backup round trip covers both.
+- **Database version 7**. `MigrationDefaultsTest` (+1): the migration adds exactly the four columns in `7.json`, their SQL
+  defaults match a new Kotlin `Alarm`, and history gains nothing. Instrumented: `DatabaseMigrationTest` (+2),
+  `version6To7KeepsEveryAlarmRepeatingEveryWeek` and `anInstallFromVersion1ReachesVersion7`.
+- **Recorded alarm sound**. `RecordedSoundRulesTest` (20; 20 of 20 failed against the stub): names and URIs (path
+  climbing, other schemes and folders refused), too short, too quiet (silence, hiss, a quiet tone, clicks at both ends),
+  levelling (target, capped gain, no clipping on rounding, trimmed length), the meter, the 30 s limit, the microphone
+  refusal, and the clean-up's keep set (alarms, duplicates, playlists, defaults, timer, the ring on now) and delete set
+  (dropped, grace, future dates, `.tmp`). `RecordedSoundGuardTest` (4): only `SoundMonitor` and `MicTake` open the
+  microphone, only the recorder's view model uses `MicTake`, the recorder and clean-up only read the ring, and the ring
+  engine has no special case for recordings and keeps the default-tone fallback. `BackupManagerTest` (+1): the restore
+  warning counts a recording (seen failing with the sanitizer change undone). Instrumented:
+  `RecordedSoundInstrumentedTest` (3), a saved take opens the way the ring opens it, a missing recording fails to open,
+  and silence and short takes are refused and leave no file.
+- **Sleep debt and Breathe**. `SleepDebtTest` (13): the 14-day window at both ends, the day a night belongs to (including
+  across time zones), naps on tracked days, nap-only days, nights without an estimate, the 5-day threshold, surplus paying
+  back, the floor at zero, the need setting and the stepper's grid and range. `BreathPacerTest` (13): each rhythm's phases
+  and cycle, the words, the countdown, the circle size, time before the start, the total for every rhythm and length,
+  ending on the last step of a breath, the time left, and one key change per phase. Instrumented: `BreatheUiTest` (4), the
+  page closing when a ring starts during a session and when opened during a ring, `keepScreenOn` only while a session
+  runs, and Start reachable at font scale 2.0.
+- **Nap alarm**. `NapAlarmTest` (17; 14 of 17 failed against the stub): rounding up, never in the past or the current
+  minute (also for 0, negative and extreme lengths), the alarm's fields, crossing midnight and the new year, vacation and
+  exception days not moving it, the spring-forward gap and the fall-back hour in New York, every 13th minute of 2026 in
+  London, New York, Lord Howe and Kolkata and every 37th second around each 2026 clock change, and the level cap for each
+  default level. `NapAlarmFlowTest` (3), through `AlarmActions` with an in-memory repository: armed for the minute the
+  sheet showed, Undo 10 s later deleting it and cancelling the trigger for every length and default level, and a Hard
+  default not locking a 90-minute nap an hour in. `LockCoverageTest` classifies the three new `AlarmsViewModel` methods.
+- `HonestClaimsTest` and `OfflineClaimsTest` pass with the new strings.
+
 ## Verified on a real device
 
 Hardware: **Google Pixel 6, Android 17 (API 37), gesture navigation**, with no screen lock PIN. No other physical device
@@ -419,8 +466,8 @@ In short, nobody has yet seen on a device: ringing before the first unlock on a 
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
 ring longer than about 13 minutes, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
-the table. Smart wake, the light mission, the picture and app per alarm, the automation events and the sleep export have
-not run on a phone at all (also listed after the table).
+the table. Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm have not run on a phone at all (listed
+after the table).
 
 | Scenario | Why it matters / status |
 |---|---|
@@ -547,6 +594,85 @@ app did not open.
 - The CSV opening correctly in Google Sheets, Excel and LibreOffice, and the file picker on Android 8 and on 15 and later
 - The two new rows (the Settings switch and Export my nights) at font scale 2.0, 360 dp, RTL, and in light, dark and
   AMOLED, and their TalkBack reading
+
+### Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm: still to check on a device
+
+None of these has run on a phone, and neither has `RecordedSoundInstrumentedTest`, `BreatheUiTest` or
+`DatabaseMigrationTest`'s `version6To7KeepsEveryAlarmRepeatingEveryWeek` and `anInstallFromVersion1ReachesVersion7`.
+
+**Rotating repeats**
+- Install over 1.0.140 with a few alarms set: every alarm is still there with the same days, and Alarm Health shows
+  nothing new
+- A new alarm 2 minutes ahead with today's chip: a "Pattern" row under the chips set to "Every week", no "Next rings".
+  Choose "Every 2 weeks": "Starting" shows today and "Next rings" lists today, then the same weekday two weeks later.
+  Save: the card says "Every 2 weeks: <day>", and it rings
+- Set Starting to tomorrow: "Next rings" begins one week from today; the list widget and the next-alarm widget show that
+  day too
+- Every day with "Days on, days off", 2 on, 1 off, today first: the day chips disappear, "Next rings" shows today,
+  tomorrow, then skips a day; the card says "2 days on, 1 off". "Skip next" skips only today's ring
+- A locked repeating alarm (edit lock, saved more than 10 minutes ago, inside its window): a Pattern change cannot be
+  saved without proving you are awake
+- Export a backup, delete the alarms, restore: both patterns come back with their start dates
+- A real ring on a pattern day, and none on an off day
+- The editor at font scale 2.0, 360 dp, RTL, light, dark and AMOLED, and TalkBack: Pattern read as a button with its
+  value, the choices as radio buttons, the steppers as "Decrease/Increase Days on", "Next rings" read again after a step
+- The two migration tests, and an update from 1.0.140 with real alarms
+
+**Recorded alarm sound**
+- Sound, One sound, More sounds, **Record my own…**: the privacy line shows. Record: Android asks for the microphone.
+  About 5 s of speech, the meter moving and the time counting, Stop: "Saving…", then "My recording, 5 s" (give or take a
+  second). Play plays it whole on the alarm volume
+- Stop after 1 s: "Too short. Record at least 2 seconds."; 5 s of silence face down on a bed: "Too quiet. Hold the phone
+  closer and try again."
+- Use this, save, and let the alarm ring: the recording loops with the usual ramp and escalation
+- With the recorder open and recording, an alarm starting: the take stops, "Stopped because an alarm started ringing.
+  Nothing was kept."; while it rings, Record says "You can't record while an alarm is ringing." With sleep tracking on:
+  "You can't record while sleep tracking is on."
+- Restart the phone and do not unlock it; the recording alarm must ring with the built-in tone and Alarm Health mention a
+  backup sound. After unlocking, the next ring uses the recording
+- Clean-up: a take closed without Use this is gone from `files/recorded_sounds` (`adb shell run-as
+  com.riyadm.wakenudge ls files/recorded_sounds`); a replaced recording is gone about 3 minutes after saving; a recording
+  set as the new-alarm default stays after 3 minutes and a restart
+- The microphone denied: the "isn't allowed" text and the App settings button
+- A restore where the file is missing (deleted, or another phone): the device-sound warning, "Recording missing", and a
+  ring with the built-in tone
+- Font scale 2.0, 360 dp, RTL, TalkBack, light, dark and AMOLED on the sheet: every button reachable and labelled, the
+  meter silent for TalkBack, the time read
+- Whether the -40 dBFS quiet line and the +24 dB cap suit real voices and phones, and recording while another app holds
+  the microphone
+- `RecordedSoundInstrumentedTest`
+
+**Sleep debt and Breathe**
+- Fewer than 5 tracked nights in 14 days: "Track 5 nights to see your sleep debt" and the count; with 5 or more, the
+  number (or "No sleep debt"), the nights line and the footnote. Optionally compare with the sum of (need − asleep) from
+  the Report tab's Sleep section
+- Change: the Sleep need dialog stops at 5 h and 11 h, the card changes at once, and the value stays after leaving
+- Breathe in light, dark and AMOLED: a dark page with light status bar icons. Box, 1 min: the circle grows, holds,
+  shrinks and holds small, a soft tick at each change, the screen not timing out (with a 15 s timeout), "Done. Good
+  night." after 64 s and back to the Sleep screen, then the screen timing out normally
+- Haptic feedback off: the note says so and nothing vibrates (and how faint the tick is on phones with a weak
+  `ContextClick`)
+- Home, the power button and Stop each return to the start page
+- A test alarm or a 1-minute timer during a 3-minute session: the ring screen comes up, and after dismissing the app is on
+  the Sleep screen; Breathe opened during a ring closes at once
+- Remove animations, and TalkBack: the circle still, a seconds countdown and "About N min left"; TalkBack reads In / Hold
+  / Out once per change
+- Largest font and display size, 360 dp, RTL: the debt card, the Sleep need dialog and the Breathe start page fit and
+  scroll, and the back arrow points the right way
+- `BreatheUiTest`
+
+**Nap alarm**
+- Default level Hard: the Nap button sits beside the round + (on the other side in RTL), level with it, and the last card
+  stays above both buttons when scrolled to the end
+- The sheet: 20 min selected, "Rings at" now plus 20 min rounded up, changing with the chip and as the minute turns
+- Start: the snackbar "Nap alarm at HH:MM" with Undo; the card in the list, the Next alarm card, the widget and the Quick
+  Settings tile show it. Undo removes it, from Alarm Health and the widget too
+- A 15-min nap: level Normal, Mixed missions, snooze 5 min, editable for 10 minutes and then locked until the ring
+- Ring, snooze once, dismiss with the missions: the card is gone
+- With Pause all (vacation) on, and with today as a vacation or holiday date: the nap still rings
+- At 23:50, a 20-min nap: the snackbar says 00:10 (or 00:11) and the card says Tomorrow
+- Font scale 2.0, landscape, 360 dp, RTL, TalkBack (the button, chips and the "Rings at" live region), light, dark and
+  AMOLED, and the sheet over the navigation bar with gesture navigation
 
 ## Device safety rules used for this project
 

@@ -54,6 +54,37 @@ exact-alarm permission change, restore, watchdog, tile). It is:
   timers and the watchdog.
 - **Idempotent**: running it twice is the same as running it once.
 
+### Repeat patterns: every N weeks, days on and days off
+
+A repeating alarm has four more fields: `repeatEveryWeeks` (1), `cycleOnDays` (0), `cycleOffDays` (0) and
+`repeatAnchorEpochDay` (null), whose defaults mean "every week". `RepeatRule` (`domain/scheduling/`, pure) reads them once
+with `RepeatRule.of(alarm)` as `Weekly`, `EveryWeeks(weeks, anchor)` or `Cycle(on, off, anchor)`, and `allows(pattern,
+date)` says whether the pattern lets a day ring. Every N weeks counts 7-day blocks from the start date, so the "week
+starts on" setting has no effect; days on, days off counts `on + off`-day cycles from the first day on; before the start
+date nothing rings. `NextTriggerCalculator` reads the pattern once per call and skips a day the pattern does not allow,
+right after the weekday check; skip next, exception days, holidays and vacation still apply on top, and do not shift a
+rota. Everything that asks when an alarm rings next (the scheduler, skip-next, `suppressionOfNaturalNext`, the widgets,
+the tile, `rescheduleAll`) goes through the calculator, so it follows the pattern with no code of its own. A days-on,
+days-off alarm keeps `repeatDaysMask = EVERY_DAY_MASK`, so it is an ordinary repeating alarm everywhere else.
+
+**Invalid data rings weekly.** A missing start date, one outside 1970 to 2200, a week count outside 2 to 4, a cycle
+outside 1 to 14 or only half set (on without off) all read as `Weekly` in `RepeatRule.of`. A corrupt or half-written row
+then rings more often, never less, which is the safe way round for an alarm clock; inventing a narrower schedule (say,
+turning "every 9 weeks" into "every 4") would ring on days nobody chose. A complete cycle wins over a stray week count, and
+a one-time alarm ignores every pattern field. The calculator, the summaries (`Formatters.repeatSummary`,
+`RepeatSummary`, `SurfaceText.repeat`), `MissionRotation`, `BackupSanitizer` and `AlarmActions.save` (which stores
+`RepeatRule.normalized`) all use that one reading, so they cannot disagree. In a backup, anything but a complete,
+in-range pattern restores as every week and is reported through the existing "adjusted value" warning; an older file has
+none of the fields and restores as every week. A new pattern or start date counts as a schedule change for skip-next and
+the edit lock, like new days.
+
+`MissionRotation` counts an alarm's turns in the pattern's own rings from the start date (`RepeatRule.ringIndex`), so
+rotating missions change ring by ring; counted by weekday, a Monday alarm every 2 weeks would always land on the same one
+of two missions. Weekly alarms count exactly as before. The start date can be a year back or a year ahead, which keeps
+the first ring inside the calculator's 400-day horizon even for every 4 weeks or 14 on, 14 off. The editor's Pattern row
+(`ui/edit/RepeatPatternRows.kt`) appears only for a repeating alarm and shows "Next rings", the next five from
+`upcoming()` with vacation, exception days and skip applied, for any pattern other than every week.
+
 ## Ringing
 
 `RingController` is a mutex-guarded state machine. `RingSessionStore` is a `StateFlow<RingSession?>` that both the
@@ -479,7 +510,15 @@ an alarm clock must never lose alarms because the app updated. (Settings live in
 fields only need a default.) The sleep, habit and sleep-sounds databases are separate files at version 1 with exported
 schemas; the same rule applies to them from their first change.
 
-`WakeNudgeDatabase` is at **version 6**. `Migrations.V5_TO_V6` adds two nullable `TEXT` columns to `alarms`,
+`WakeNudgeDatabase` is at **version 7**. `Migrations.V6_TO_V7` adds the repeat pattern to `alarms`: three
+`INTEGER NOT NULL` columns, `repeatEveryWeeks` (default 1), `cycleOnDays` (0) and `cycleOffDays` (0), and the nullable
+`INTEGER` `repeatAnchorEpochDay`; nothing else changes, and with those defaults every existing alarm reads as every week.
+The schema is exported as `app/schemas/.../7.json`. `MigrationDefaultsTest` checks on the JVM that the migration adds
+exactly those four columns, that their SQL defaults match a new Kotlin `Alarm`, and that the history table gains nothing.
+`DatabaseMigrationTest.version6To7KeepsEveryAlarmRepeatingEveryWeek` and `anInstallFromVersion1ReachesVersion7` migrate a
+real database (instrumented; compiled, not yet run on a device).
+
+Before that, `Migrations.V5_TO_V6` adds two nullable `TEXT` columns to `alarms`,
 `afterDismissApp` and `ringBackground`, and changes nothing else; every alarm keeps its values and gets neither.
 `MigrationDefaultsTest` checks on the JVM that the exported schemas differ by exactly those two columns, and
 `DatabaseMigrationTest.version5To6KeepsEveryAlarmWithNoAppAndNoPicture` migrates a real version-5 database (instrumented; passed
@@ -489,8 +528,9 @@ hostile file cannot point at a path outside `ring_backgrounds/`; an older file w
 
 ## Sleep tracking, sleep sounds and habits: kept apart from the alarm
 
-Three features live next to the alarm engine without becoming part of it, and two later ones, smart wake and the
-automation events, follow the same arrangement (see the end of this section). The rule they follow is that a bug in any
+Three features live next to the alarm engine without becoming part of it, and later ones follow the same arrangement:
+smart wake, the automation events, sleep debt, Breathe and the alarm-sound recorder's use of the microphone (see the end
+of this section). The rule they follow is that a bug in any
 of them must not be able to stop, delay or quieten a ring.
 
 **Their own storage.** Each has its own Room database, provided by its own Hilt module, with its schema exported under
@@ -671,6 +711,49 @@ rounded half up; estimated columns are empty, not 0, when there is no estimate. 
 starting with `=`, `+`, `-` or `@` written as text, a fixed English header and plain ASCII. No audio, epochs or raw
 movement. It reads `sleep.db` and writes nothing back.
 
+**Sleep debt** (`domain/sleep/SleepDebt.kt`, `ui/sleep/SleepDebtCard.kt`). `SleepDebt.of(nights, needMinutes, today,
+zone)` looks at today and the 13 days before it. A night belongs to the day it ended (`SleepWeeks.nightDate`, as in the
+weekly report). A day is tracked when it has a session that is not short and has an estimate; naps with an estimate on
+that day are added to it, and a day with only a nap is left out, so a 40-minute nap cannot read as a day of 40 minutes'
+sleep. Untracked days are left out, never counted as no sleep. The debt is the sum over tracked days of (need − asleep),
+floored at zero only as a total, so a long night pays back some of a short one. Fewer than 5 tracked days gives no number,
+only the count so far. The need is the existing `BedtimeSettings.sleepGoalMinutes` (already in the backup, sanitised to 2
+to 18 hours); the card's stepper writes it in 15-minute steps from 5 to 11 hours, and a stored value off that grid is
+shown as it is and comes back onto it with the first step. Nothing else reads that field, so the stepper does not
+re-plan the bedtime reminder. The card reads `sleep.db` and writes nothing to it; the window starts from the day the Sleep
+screen was opened.
+
+**Breathe** (`domain/sleep/BreathPacer.kt`, `ui/breathe/BreatheScreen.kt`, `BreatheRoute`). The pacing is
+`BreathPacer.phaseAt(elapsedMs, rhythm)`, pure arithmetic on the time since Start (`SystemClock.elapsedRealtime`), so a
+slow frame or a recomposition cannot put it out of step. A session is a whole number of breaths, the number closest to
+the chosen 1, 3 or 5 minutes, so it always ends after an out-breath or the hold after it. Its life cycle:
+- **Screen on only during a session**: `View.keepScreenOn` on the Compose view, set while a session runs and cleared when
+  it ends, is stopped or the page goes. No window flag, no wake lock, no service.
+- **Leaving ends it**: on `ON_STOP` (Home, another app, the power button, a ring screen on top) the session is reset to
+  the start page, so nothing runs or vibrates in the background. `MainActivity` handles rotation itself, so turning the
+  phone does not stop it.
+- **A ring closes it**: `BreatheViewModel` reads `RingSessionStore.session` and nothing else of the alarm engine, and the
+  page closes as soon as it is non-null, also when it was opened during a ring. That collection is deliberately not
+  lifecycle-bound, so the page closes behind the ring screen; the route's `onClose` pops only its own back-stack entry,
+  and no `dropUnlessResumed` is used, which would drop the close while the ring screen covers the app.
+- **No sound**, so it works over sleep sounds; a `WakeHaptics.click` on each phase change and at the end, following the
+  app's Haptic feedback setting. With reduced motion or a screen reader on (read when a session starts) the circle stays
+  still and a text countdown is shown; the phase word is a polite live region, the countdown is not.
+- If Android ends the process in the background during a session, the restored page can show "Done. Good night." briefly
+  and close, since its saved start time is in the past.
+
+**The microphone's second user: the alarm-sound recorder** (`data/extras/MicTake.kt`, `ui/edit/SoundRecorderViewModel.kt`).
+Apart from sleep tracking's `SoundMonitor`, the only code that opens the microphone is `MicTake`, one take for a recorded
+alarm sound: `AudioRecord` from the `MIC` source, mono 16-bit at 44.1 kHz (48 or 16 kHz if refused), at most 30 s. It is
+used only by the recorder sheet's view model, in the foreground: no service and no foreground-service type, `ON_STOP` ends
+a take and keeps nothing, and closing the sheet stops the microphone. `RecordedSoundRules.micRefusal` refuses to start a
+take while any ring session exists (the silent sunrise glow included) or sleep tracking runs (`SleepTracker.status` is
+`Running`); a running take stops the moment either starts and is thrown away, and a ring also stops the take's playback.
+The view model only reads `RingSessionStore.session`, collected on `Dispatchers.Main` (dispatched), like sleep tracking.
+`RecordedSoundGuardTest` pins all of this: only `SoundMonitor` and `MicTake` construct an `AudioRecord`, only
+`SoundRecorderViewModel` uses `MicTake`, and the recorder and its clean-up never write the ring or reach
+`RingController`. Where the recording goes is under "Recorded alarm sounds" in "Alarm options" below.
+
 **Release builds.** `verifyReflectiveConstructorsRelease` also checks the constructors of `SleepDatabase_Impl`,
 `HabitDatabase_Impl` and `SleepSoundsDatabase_Impl` (the last also has a keep rule in `app/proguard-rules.pro`).
 
@@ -697,5 +780,49 @@ install) and the vibration; `AlarmDefaults.newAlarm` applies the level. An alarm
 How an alarm behaves while it rings (volume keys, coming back to the screen) is set per alarm; Settings has no page for it.
 
 Choosing a tone in the sound picker plays it immediately (`SoundPreviewer`, alarm stream, stopped whenever the picker goes
-away). Extra Loud is a strength (`VolumeSettings.extraLoudPercent`) that `VolumePlanner` turns into a proportion of the full
+away).
+
+**Recorded alarm sounds** (`domain/extras/RecordedSoundRules.kt`, `data/extras/RecordedSoundStore.kt`,
+`data/extras/RecordedSoundJanitor.kt`, `ui/edit/SoundRecorderSheet.kt`). "Record my own…" sits under "More sounds" in the
+alarm editor's and the new-alarm defaults' sound picker (`SoundRow` passes `allowRecording = true`); the timer sound
+picker does not offer it.
+- **Quality gate and levelling** (pure, `RecordedSoundRules`): the first and last 150 ms (the taps on Record and Stop)
+  are cut; under 2 s is "Too short", a loudest 50 ms below -40 dBFS is "Too quiet"; otherwise it is peak-normalised to
+  29,000 with the gain capped at 16x (+24 dB), so a quiet room's hiss is never boosted into the alarm. It is encoded with
+  `ClipEncoder` (AAC-LC `.m4a`, 64 kbit/s for recordings), written as `.tmp`, synced, then renamed.
+- **Storage**: credential-protected `filesDir/recorded_sounds/<32 hex>_<seconds>.m4a`, like the ring pictures (a voice
+  is personal data). The length is in the file name, so the label needs no file read.
+- **URI**: the alarm keeps it as an ordinary custom sound, `SoundSource.CUSTOM` with a `file://` URI in
+  `SoundSettings.uri`. `AlarmAudioEngine.prepare` opens it with `MediaPlayer.setDataSource(context, uri)` inside the app's
+  process, so the ring engine has no special case for recordings and no provider is needed; nothing passes the URI out of
+  the process. `RecordedSoundRules` accepts as a recording only a `file://` URI whose last folder is `recorded_sounds` and
+  whose name is one it makes.
+- **Fallback**: when the file cannot be opened (before the first unlock after a restart, deleted, or a restore on another
+  phone) `prepare` returns null and the usual fallback chain plays the bundled default tone, then the system alarm tone,
+  then the beeper, and Alarm Health reports that a backup sound was used. The editor reads "Recording missing" when the
+  file has gone (`RecordedSoundStore.isPresent`, off the main thread). `RecordedSoundGuardTest` fails if the engine starts
+  special-casing recordings or loses the default-tone fallback. Device-protected storage would let a recording play before
+  the first unlock; credential-protected was chosen for privacy.
+- **Clean-up**: `RecordedSoundJanitor`, modelled on `RingPictureJanitor`, runs from `WakeNudgeApp` on `Dispatchers.IO`
+  once at start and 3 minutes after the alarms or settings last changed (longer than any Undo). It keeps every recording
+  used by any alarm (enabled or not, a single sound kept while another mode is picked, or a playlist entry), the new-alarm
+  default sound, the timer sound and the alarm ringing now; a recording no longer used goes at the next sweep, one never
+  used (and a `.tmp`) after a day, one dated in the future is kept. Locked storage lists nothing, so nothing is deleted
+  before the first unlock, and any error deletes nothing. The recorder deletes its own unused takes.
+- **Backup**: never the file, only the URI, which `BackupSanitizer` keeps unchanged so a restore on the same phone still
+  finds it; the restore warning about sounds from the old device counts recordings too.
+
+**Nap alarm** (`domain/scheduling/NapAlarm.kt`, `ui/alarms/NapSheet.kt`). The Nap button beside Add opens a sheet of
+lengths (15 to 90 minutes, 20 picked) and Start sets an **ordinary one-time alarm**: nothing new in the engine, database
+or backup. `NapAlarm.create` builds it from the new-alarm defaults as the editor does: the time is now plus the length
+rounded up to a whole minute, pinned to that date (`oneTimeEpochDay`), labelled "Nap", `deleteAfterUse` on,
+`ignoreVacation` on and `respectExceptions` off, so vacation and exception days cannot swallow it. The level is the
+default level capped at Normal (`NapAlarm.levelFor`: Easy stays Easy, everything else is Normal), so a Hard default
+cannot edit-lock a 90-minute nap for its whole length or take away Emergency stop. `AlarmsViewModel.startNap` saves it
+through `AlarmActions.save`, the editor's path (store, `AlarmScheduler.schedule`, `SurfaceRefresher.refreshAll`), in the
+non-cancellable `persist` scope; Undo is `AlarmActions.delete`. A dismissal deletes it as for any `deleteAfterUse` alarm;
+an Emergency stop, a timeout or a miss leaves it switched off in the list. In the repeated hour of a fall-back an alarm's
+wall time cannot name the second occurrence, so `NapAlarm.ringAt` picks the closest storable minute, earlier rather than
+later, and the sheet and snackbar show the minute actually stored. `LockCoverageTest` classifies `startNap`, `undoNap`
+and `napRingsAt`. Extra Loud is a strength (`VolumeSettings.extraLoudPercent`) that `VolumePlanner` turns into a proportion of the full
 boost, and it is never applied on headphones while hearing protection is on.
