@@ -62,12 +62,29 @@ class BreatheUiTest {
         }
     }
 
+    /**
+     * Starts a session. While one runs the circle is redrawn every frame, so the screen is never idle the way the test
+     * framework waits for: from here the test drives the clock itself, a frame at a time.
+     */
+    private fun startSession() {
+        compose.onNodeWithText("Start").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Start").performClick()
+        frames(3)
+    }
+
+    private fun frames(count: Int) = repeat(count) { compose.mainClock.advanceTimeByFrame() }
+
     @Test fun closesItselfWhenAnAlarmStartsRingingDuringASession() {
         show()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        startSession()
         compose.onNodeWithText("Stop").assertExists()
-        compose.runOnIdle { ring.set(RingSession(Alarm(label = "Gym"), RingKind.PRIMARY, RingPhase.RINGING, eventId = 1, scheduledAt = 0, startedAt = 0)) }
-        compose.waitUntil(5_000) { closed.get() > 0 }
+        ring.set(RingSession(Alarm(label = "Gym"), RingKind.PRIMARY, RingPhase.RINGING, eventId = 1, scheduledAt = 0, startedAt = 0))
+        val end = android.os.SystemClock.elapsedRealtime() + 5_000
+        while (closed.get() == 0 && android.os.SystemClock.elapsedRealtime() < end) {
+            frames(1)
+            Thread.sleep(20)
+        }
         assertEquals(1, closed.get())
     }
 
@@ -80,16 +97,17 @@ class BreatheUiTest {
     @Test fun keepsTheScreenOnOnlyWhileASessionRuns() {
         show()
         compose.runOnIdle { assertFalse(view.keepScreenOn) }
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        startSession()
         compose.runOnIdle { assertTrue(view.keepScreenOn) }
         compose.onNodeWithText("Stop").performClick()
+        frames(3)
         compose.runOnIdle { assertFalse(view.keepScreenOn) }
         assertEquals(0, closed.get())
     }
 
     @Test fun startIsReachableAtFontScaleTwo() {
         show(fontScale = 2f)
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        startSession()
         compose.onNodeWithText("Stop").assertExists()
     }
 }

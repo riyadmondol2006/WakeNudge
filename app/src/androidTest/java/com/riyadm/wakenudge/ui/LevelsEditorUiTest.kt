@@ -88,7 +88,9 @@ class LevelsEditorUiTest {
     private fun open(id: Long) {
         editing = id
         session++
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("How hard?").fetchSemanticsNodes().isNotEmpty() }
+        // A repeating alarm shows its days and its repeat pattern above "How hard?", which can then start below the first
+        // screen, and the editor's lazy list does not build what is off screen: wait until it can be scrolled to.
+        compose.waitUntil(5_000) { runCatching { scrollTo("How hard?") }.isSuccess }
     }
 
     /**
