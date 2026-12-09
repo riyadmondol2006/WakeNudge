@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sleep debt on the Sleep screen, and the Breathe page opened from it. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Sleep debt -->
     <string name="sleepdebt_value">Sleep debt: %1$s</string>
     <string name="sleepdebt_none">No sleep debt</string>
@@ -31,7 +31,8 @@
     <string name="breathe_rhythm">Rhythm</string>
     <string name="breathe_rhythm_slow">Slow</string>
     <string name="breathe_rhythm_box">Box</string>
-    <string name="breathe_rhythm_478">4-7-8</string>
+    <!-- The technique is written with hyphens everywhere it is taught. -->
+    <string name="breathe_rhythm_478" tools:ignore="TypographyDashes">4-7-8</string>
     <string name="breathe_rhythm_slow_hint">Breathe in for 4, out for 6.</string>
     <string name="breathe_rhythm_box_hint">In for 4, hold for 4, out for 4, hold for 4.</string>
     <string name="breathe_rhythm_478_hint">In for 4, hold for 7, out for 8.</string>
