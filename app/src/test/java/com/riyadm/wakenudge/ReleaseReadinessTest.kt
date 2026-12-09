@@ -117,7 +117,8 @@ class ReleaseReadinessTest {
             "com.google.android.gms.permission.AD_ID", "android.permission.QUERY_ALL_PACKAGES",
             "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION",
-            // RECORD_AUDIO is allowed for sleep tracking's opt-in "Record snoring" only; the next test pins where it may be used.
+            // RECORD_AUDIO is allowed for sleep tracking's opt-in "Record snoring" and the editor's own recorder only; the next
+            // test pins the service that may hold it, RecordedSoundGuardTest the code that may open it.
             "android.permission.READ_CONTACTS", "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.READ_PHONE_STATE",
             // SYSTEM_ALERT_WINDOW is allowed on purpose: Android lets a background service start an activity only with
@@ -139,7 +140,8 @@ class ReleaseReadinessTest {
     }
 
     @Test fun `the microphone is used by the sleep tracking service alone, and only as an opt-in`() {
-        // Sleep tracking's "Record snoring" (off by default) is the one user of RECORD_AUDIO. The only service that may hold
+        // Sleep tracking's "Record snoring" (off by default) is the one background user of RECORD_AUDIO; the sound picker's
+        // recorder uses it only while on screen, with no service (RecordedSoundGuardTest). The only service that may hold
         // the microphone type is its own, which is not exported, never runs before the first unlock, and also needs the
         // health type for movement. On Android 14+ that type requires ACTIVITY_RECOGNITION. See docs/ARCHITECTURE.md and docs/PERMISSIONS.md.
         val permissions = manifest.children("uses-permission").map { it.getAttribute("android:name") }.toSet()

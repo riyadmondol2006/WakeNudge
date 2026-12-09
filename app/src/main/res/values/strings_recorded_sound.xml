@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Recording your own alarm sound (sound picker, "One sound"). -->
+    <string name="rec_open">Record my own…</string>
+    <string name="rec_title">Record a sound</string>
+    <string name="rec_hint">Say what will get you up. Up to 30 seconds.</string>
+    <string name="rec_privacy">Used only while you record. The recording stays on this phone.</string>
+    <string name="rec_record">Record</string>
+    <string name="rec_stop">Stop</string>
+    <string name="rec_elapsed">%1$s / %2$s</string>
+    <string name="rec_saving">Saving…</string>
+    <string name="rec_play">Play</string>
+    <string name="rec_stop_playing">Stop playing</string>
+    <string name="rec_again">Record again</string>
+    <string name="rec_use">Use this</string>
+    <string name="rec_ready_hint">It plays over and over until the alarm stops, at the alarm\'s volume.</string>
+    <string name="rec_too_short">Too short. Record at least 2 seconds.</string>
+    <string name="rec_too_quiet">Too quiet. Hold the phone closer and try again.</string>
+    <string name="rec_failed">The recording couldn\'t be saved. Try again.</string>
+    <string name="rec_mic_unavailable">The microphone can\'t be used right now.</string>
+    <string name="rec_mic_not_allowed">The microphone isn\'t allowed. You can allow it in the app\'s settings.</string>
+    <string name="rec_open_settings">App settings</string>
+    <string name="rec_refused_ringing">You can\'t record while an alarm is ringing.</string>
+    <string name="rec_refused_tracking">You can\'t record while sleep tracking is on.</string>
+    <string name="rec_stopped_ringing">Stopped because an alarm started ringing. Nothing was kept.</string>
+    <string name="rec_stopped_tracking">Stopped because sleep tracking started. Nothing was kept.</string>
+    <plurals name="rec_sound_title">
+        <item quantity="one">My recording, %d s</item>
+        <item quantity="other">My recording, %d s</item>
+    </plurals>
+    <string name="rec_sound_missing">Recording missing</string>
+    <string name="rec_sound_missing_hint">The recording isn\'t on this phone. The built-in tone plays instead.</string>
+</resources>

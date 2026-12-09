@@ -72,6 +72,7 @@ fun SoundRow(alarm: Alarm, enabled: Boolean, previewer: SoundPreviewer, onChange
             onChange = { s -> onChange { it.copy(sound = s) } },
             onDismiss = { showPicker = false },
             previewer = previewer,
+            allowRecording = true,
         )
     }
 }

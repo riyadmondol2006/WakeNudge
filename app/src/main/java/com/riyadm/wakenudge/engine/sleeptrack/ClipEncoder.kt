@@ -15,18 +15,21 @@ object ClipEncoder {
     private const val TIMEOUT_US = 10_000L
     private const val GIVE_UP_MS = 10_000L
 
-    /** Returns false (and leaves no file) when the phone's encoder refuses or stalls. */
-    fun encode(pcm: ShortArray, sampleRate: Int, out: File): Boolean {
-        val ok = runCatching { encodeOrThrow(pcm, sampleRate, out) }.getOrDefault(false)
+    /**
+     * Returns false (and leaves no file) when the phone's encoder refuses or stalls. [bitRate] and [giveUpMs] default to
+     * what a snore clip needs; a recorded alarm sound asks for more of both.
+     */
+    fun encode(pcm: ShortArray, sampleRate: Int, out: File, bitRate: Int = BIT_RATE, giveUpMs: Long = GIVE_UP_MS): Boolean {
+        val ok = runCatching { encodeOrThrow(pcm, sampleRate, out, bitRate, giveUpMs) }.getOrDefault(false)
         if (!ok) out.delete()
         return ok
     }
 
-    private fun encodeOrThrow(pcm: ShortArray, sampleRate: Int, out: File): Boolean {
+    private fun encodeOrThrow(pcm: ShortArray, sampleRate: Int, out: File, bitRate: Int, giveUpMs: Long): Boolean {
         if (pcm.isEmpty()) return false
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, BIT_RATE)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
         }
         val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
@@ -43,7 +46,7 @@ object ClipEncoder {
             var track = -1
             var inputDone = false
             var written = 0
-            val deadline = SystemClock.elapsedRealtime() + GIVE_UP_MS
+            val deadline = SystemClock.elapsedRealtime() + giveUpMs
             while (SystemClock.elapsedRealtime() < deadline) {
                 if (!inputDone) {
                     val index = codec.dequeueInputBuffer(TIMEOUT_US)

@@ -45,14 +45,15 @@ class SoundPreviewer @Inject constructor(
 
     fun playBundled(id: String, toggle: Boolean = true) = play(id, toggle) { BundledTones.byId(id)?.let { BundledTones.uri(context, it) } }
 
-    fun playUri(uri: String, toggle: Boolean = true) = play(uri, toggle) { Uri.parse(uri) }
+    /** [maxMs] lets a whole recording be heard; other previews stop after a few seconds. */
+    fun playUri(uri: String, toggle: Boolean = true, maxMs: Long = PREVIEW_MS) = play(uri, toggle, maxMs) { Uri.parse(uri) }
 
     fun play(settings: SoundSettings) {
         val resolved = SoundResolver.resolve(settings)
         resolved.bundledId?.let { playBundled(it, toggle = false) } ?: resolved.uri?.let { playUri(it, toggle = false) }
     }
 
-    private fun play(key: String, toggle: Boolean, uri: () -> Uri?) {
+    private fun play(key: String, toggle: Boolean, maxMs: Long = PREVIEW_MS, uri: () -> Uri?) {
         val wasPlaying = _playing.value == key
         stop()
         if (toggle && wasPlaying) return
@@ -67,7 +68,7 @@ class SoundPreviewer @Inject constructor(
                 if (player !== mp) return@setOnPreparedListener
                 runCatching { it.start() }.onFailure { fail(mp, key) }
                 main.removeCallbacks(stopRunnable)
-                main.postDelayed(stopRunnable, PREVIEW_MS)
+                main.postDelayed(stopRunnable, maxMs)
             }
             mp.setOnCompletionListener { if (player === mp) stop() }
             mp.setOnErrorListener { _, _, _ -> fail(mp, key); true }

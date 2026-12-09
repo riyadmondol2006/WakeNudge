@@ -1,6 +1,7 @@
 package com.riyadm.wakenudge
 
 import android.app.Application
+import com.riyadm.wakenudge.data.extras.RecordedSoundJanitor
 import com.riyadm.wakenudge.data.extras.RingPictureJanitor
 import com.riyadm.wakenudge.di.AppScope
 import com.riyadm.wakenudge.engine.PerAlarmSettingsCopy
@@ -35,6 +36,7 @@ class WakeNudgeApp : Application() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var automation: AutomationBroadcaster
     @Inject lateinit var pictureJanitor: RingPictureJanitor
+    @Inject lateinit var recordingJanitor: RecordedSoundJanitor
 
     override fun onCreate() {
         super.onCreate()
@@ -48,6 +50,8 @@ class WakeNudgeApp : Application() {
         runCatching { automation.start(appScope) }
         // Alarm pictures no alarm uses any more are removed, off the main thread and away from the ring.
         runCatching { pictureJanitor.start(appScope) }
+        // Likewise recorded alarm sounds nothing uses any more.
+        runCatching { recordingJanitor.start(appScope) }
         // Missions read this without the settings at hand: the ring screen, the still-awake screen, the editor.
         appScope.launch {
             runCatching { settings.settings.collect { MissionAccessibility.noTimedMissions.value = it.noTimedMissions } }
