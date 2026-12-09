@@ -141,4 +141,21 @@ class RepeatRuleTest {
         assertFalse(RepeatRule.samePattern(cycle(2, 2), cycle(3, 2)))
         assertTrue(RepeatRule.samePattern(Alarm(), Alarm()))
     }
+
+    @Test fun `the editor's choices keep a start date already set and otherwise take the given one`() {
+        val tuesday = monday.plusDays(1)
+        val weekly = Alarm(repeatDaysMask = monWed)
+        val two = RepeatRule.everyWeeks(weekly, 2, defaultAnchor = tuesday)
+        assertEquals(RepeatRule.Pattern.EveryWeeks(2, tuesday), RepeatRule.of(two))
+        assertEquals(monWed, two.repeatDaysMask)
+        assertEquals("switching 2 to 3 weeks keeps the start", RepeatRule.Pattern.EveryWeeks(3, tuesday), RepeatRule.of(RepeatRule.everyWeeks(two, 3, monday)))
+        assertEquals("every week clears the pattern", weekly, RepeatRule.everyWeeks(two, 1, monday))
+
+        val shifts = RepeatRule.cycle(two, on = 4, off = 3, defaultAnchor = monday)
+        assertEquals(RepeatRule.Pattern.Cycle(4, 3, tuesday), RepeatRule.of(shifts))
+        assertEquals("a cycle uses every day", Alarm.EVERY_DAY_MASK, shifts.repeatDaysMask)
+        assertEquals(1, shifts.repeatEveryWeeks)
+        assertEquals("steppers stay within 1 to 14", RepeatRule.Pattern.Cycle(14, 1, tuesday), RepeatRule.of(RepeatRule.cycle(shifts, 40, 0, monday)))
+        assertEquals(RepeatRule.Pattern.Cycle(4, 4, monday), RepeatRule.of(RepeatRule.cycle(weekly, 4, 4, monday)))
+    }
 }

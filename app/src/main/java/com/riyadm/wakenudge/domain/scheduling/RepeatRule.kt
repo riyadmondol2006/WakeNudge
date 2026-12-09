@@ -100,6 +100,23 @@ object RepeatRule {
         }
     }
 
+    /** The editor's "Every N weeks" (1 is every week). A start date already set is kept, otherwise [defaultAnchor]. */
+    fun everyWeeks(alarm: Alarm, weeks: Int, defaultAnchor: LocalDate): Alarm = normalized(
+        alarm.copy(
+            repeatEveryWeeks = weeks.coerceIn(1, MAX_EVERY_WEEKS), cycleOnDays = 0, cycleOffDays = 0,
+            repeatAnchorEpochDay = alarm.repeatAnchorEpochDay ?: defaultAnchor.toEpochDay(),
+        ),
+    )
+
+    /** The editor's "Days on, days off", on every weekday. A start date already set is kept, otherwise [defaultAnchor]. */
+    fun cycle(alarm: Alarm, on: Int, off: Int, defaultAnchor: LocalDate): Alarm = normalized(
+        alarm.copy(
+            repeatDaysMask = Alarm.EVERY_DAY_MASK, oneTimeEpochDay = null, repeatEveryWeeks = 1,
+            cycleOnDays = on.coerceIn(1, MAX_CYCLE_DAYS), cycleOffDays = off.coerceIn(1, MAX_CYCLE_DAYS),
+            repeatAnchorEpochDay = alarm.repeatAnchorEpochDay ?: defaultAnchor.toEpochDay(),
+        ),
+    )
+
     /** Whether two versions of an alarm repeat in the same pattern; changing it is a schedule change. */
     fun samePattern(a: Alarm, b: Alarm): Boolean =
         a.repeatEveryWeeks == b.repeatEveryWeeks && a.cycleOnDays == b.cycleOnDays && a.cycleOffDays == b.cycleOffDays &&
