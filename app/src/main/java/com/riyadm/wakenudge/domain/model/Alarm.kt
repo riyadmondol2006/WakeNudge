@@ -16,6 +16,16 @@ data class Alarm(
     val repeatDaysMask: Int = 0,
     /** Epoch day for a one-time alarm pinned to a specific date; null = the next time the clock hits [hour]:[minute]. */
     val oneTimeEpochDay: Long? = null,
+    /**
+     * A repeating alarm rings every week by default (1). 2 to 4 rings on its days only every 2nd to 4th week, counted
+     * in 7-day blocks from [repeatAnchorEpochDay]. See `RepeatRule`, which treats anything else as every week.
+     */
+    val repeatEveryWeeks: Int = 1,
+    /** Days on, days off (both 1 to 14, from [repeatAnchorEpochDay]); 0 for any other pattern. Uses every weekday. */
+    val cycleOnDays: Int = 0,
+    val cycleOffDays: Int = 0,
+    /** The first day of the pattern ("Starting", "First day on"), or null for a plain weekly alarm. */
+    val repeatAnchorEpochDay: Long? = null,
     val groupId: Long? = null,
     val sound: SoundSettings = SoundSettings(),
     val volume: VolumeSettings = VolumeSettings(),
