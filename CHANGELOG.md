@@ -7,8 +7,10 @@ Releases are built and published automatically from `main` and numbered `MAJOR.M
 ## Rotating repeats, your own recorded alarm sound, sleep debt, Breathe and a nap alarm
 
 Four additions for shift workers, people who wake best to a familiar voice, and the Sleep screen, built offline and
-without an account. None of it has run on a phone yet: the JVM tests pass, and [docs/TESTING.md](docs/TESTING.md) lists
-what still has to be checked on a device.
+without an account. Checked on a Pixel 6: the whole device test suite (251 tests, including the new database update,
+recorder and Breathe tests), and by hand the Nap button, both repeat patterns with their preview, the sleep need and the
+Breathe page, and a recording, in the minified release build; [docs/TESTING.md](docs/TESTING.md) lists that and what is
+still to check.
 
 ### Added
 - Repeat an alarm **every 2, 3 or 4 weeks**, or as **days on, days off** (1 to 14 each), from a start date. Set it with

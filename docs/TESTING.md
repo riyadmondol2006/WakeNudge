@@ -6,8 +6,8 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 |---|---|---|
 | **JVM unit tests** (1271, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (156, with the migration, update-state and widget tests, the 7 sleep and habit storage tests, the 3 smart wake tests, and 5 that have not run on a device yet: the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (95, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, and the 4 of `BreatheUiTest`, which have not run on a device yet) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (156, with the migration, update-state and widget tests, the 7 sleep and habit storage tests, the 3 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (95, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, and the 4 of `BreatheUiTest`) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -260,8 +260,8 @@ check was added after the device run (`RingScrimTest`, 5), taking the JVM count 
 ## Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm
 
 104 new JVM tests, from 1167 to 1271 (counted from the result XML). The repeat, recorded-sound and nap tests were
-written before the code they test and seen failing first (against a stub, or before the code existed). The instrumented tests of this round compile
-(`:app:compileDebugAndroidTestKotlin`) and **have not run on a device**; nothing in this section has.
+written before the code they test and seen failing first (against a stub, or before the code existed). The instrumented tests of this round passed on the
+Pixel 6 with the whole suite (30 classes, 251 tests), after two fixes the first run led to (see "Verified on a real device").
 
 - **Rotating repeats**. `RepeatRuleTest` (13): blocks counted from the start date, cycles, nothing before the start date,
   15 corrupt combinations reading as weekly, the limits, `normalized`, `ringIndex` counting rings one by one (including a
@@ -385,6 +385,39 @@ Pixel 6, debug build, 1 December 2026.
   chosen rang over the lock screen and Calculator opened after the dismissal. No crash in the log.
 - The alarm volume was restored to its earlier level after every ring.
 
+### Rotating repeats, the recorded sound, sleep debt, Breathe and the nap alarm on the phone
+
+Pixel 6, 9 December 2026.
+
+- **The whole device suite**: 30 classes, 251 tests, all passed, with `RecordedSoundInstrumentedTest` (3), `BreatheUiTest`
+  (4) and the version 6 to 7 and 1 to 7 migrations. The first run had 4 failures, all in tests, none in the app:
+  - `BreatheUiTest` (3): the circle redraws every frame during a session, so the test framework never saw the screen
+    idle. The tests now drive the clock a frame at a time once a session starts.
+  - `LevelsEditorUiTest` (1): a repeating alarm now shows its repeat pattern above "How hard?", which can start below the
+    editor's first screen, where its lazy list builds nothing; the test scrolls to it.
+  - An app-lock app on the phone that locked `com.android.shell` also covered the test screens; it was gone for the run
+    that passed.
+- **The database update** was also checked on the computer: a real version-6 database from `6.json`, with alarms, run
+  through `V6_TO_V7` and compared column by column with `7.json` the way Room validates it; existing alarms come out
+  every week, with no cycle and no start date.
+- **The minified release build, by hand**:
+  - **Nap**: the Nap button sits beside the round Add button; 15 min at 20:20 showed and registered "Rings at 8:36 PM"
+    (20:36:00 in `dumpsys alarm`); the alarm list and the Next alarm card showed it, with a "Nap alarm at 8:36 PM" snackbar
+    and Undo.
+  - **Repeat patterns**: the Pattern row under the days; Every 2 weeks from Wed 9 previewed Wed 9, Thu 10, Fri 11, Mon 14,
+    Tue 15 (the 7-day block from the start date); Days on, days off at 4 and 4 hid the day chips and previewed Wed 9 to
+    Sat 12, then Thu 17.
+  - **Sleep debt**: with no tracked nights, "Track 5 nights to see your sleep debt" and "0 tracked nights in the last 14
+    days so far"; the sleep need stepper went from 8 h to 8 h 15 min and back.
+  - **Breathe**: a 1-minute Slow session showed the circle and "In", held the screen on (`KEEP_SCREEN_ON`), ended with
+    "Done. Good night." and returned to the Sleep screen with the screen hold released.
+  - **Recording**: the sound picker's "Record my own…", the microphone note, Record and Stop with a running count, a
+    12-second take of the room accepted as "My recording, 12 s" with Play and Use this. A take under 2 seconds could not
+    be made from the computer (reading the screen between taps takes about 4 seconds); the rule is in the JVM tests.
+  - No crash in the log. The test app and its alarms were removed afterwards and the volumes left as they were.
+- **Not on the phone**: a nap or a pattern alarm actually ringing, a recording ringing as the alarm sound, a real night
+  for sleep debt, and the steps listed under "still to check".
+
 ### Earlier device runs
 
 - Alarm registered with `setAlarmClock`; fired 86 ms after its scheduled time with the screen off and the phone locked;
@@ -466,8 +499,8 @@ In short, nobody has yet seen on a device: ringing before the first unlock on a 
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
 ring longer than about 13 minutes, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
-the table. Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm have not run on a phone at all (listed
-after the table).
+the table. What was checked of rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm is under
+"Verified on a real device"; the rest is listed after the table.
 
 | Scenario | Why it matters / status |
 |---|---|
@@ -597,8 +630,7 @@ app did not open.
 
 ### Rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm: still to check on a device
 
-None of these has run on a phone, and neither has `RecordedSoundInstrumentedTest`, `BreatheUiTest` or
-`DatabaseMigrationTest`'s `version6To7KeepsEveryAlarmRepeatingEveryWeek` and `anInstallFromVersion1ReachesVersion7`.
+What was checked on the Pixel 6 is under "Verified on a real device"; everything below has not been.
 
 **Rotating repeats**
 - Install over 1.0.140 with a few alarms set: every alarm is still there with the same days, and Alarm Health shows

@@ -516,7 +516,7 @@ schemas; the same rule applies to them from their first change.
 The schema is exported as `app/schemas/.../7.json`. `MigrationDefaultsTest` checks on the JVM that the migration adds
 exactly those four columns, that their SQL defaults match a new Kotlin `Alarm`, and that the history table gains nothing.
 `DatabaseMigrationTest.version6To7KeepsEveryAlarmRepeatingEveryWeek` and `anInstallFromVersion1ReachesVersion7` migrate a
-real database (instrumented; compiled, not yet run on a device).
+real database (instrumented; passed on a Pixel 6).
 
 Before that, `Migrations.V5_TO_V6` adds two nullable `TEXT` columns to `alarms`,
 `afterDismissApp` and `ringBackground`, and changes nothing else; every alarm keeps its values and gets neither.
