@@ -9,6 +9,7 @@ import com.riyadm.wakenudge.domain.model.BedtimeSettings
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.sleep.Night
+import com.riyadm.wakenudge.domain.sleep.SleepDebt
 import com.riyadm.wakenudge.domain.sleep.score
 import com.riyadm.wakenudge.ui.util.persist
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -46,6 +49,20 @@ class SleepViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LastScored())
 
+    /**
+     * Sleep debt over the last two weeks against the user's sleep need, which is stored as the bedtime settings' sleep
+     * goal. Read-only on the sleep data; no alarm reads it.
+     */
+    val sleepDebt: StateFlow<DebtState> = run {
+        val zone = time.zone()
+        val today = time.now().toLocalDate()
+        val from = SleepDebt.windowStart(today).atStartOfDay(zone).toInstant().toEpochMilli()
+        val need = settingsRepo.settings.map { it.bedtime.sleepGoalMinutes }.distinctUntilChanged()
+        combine(sleepRepo.observeNights(from, Long.MAX_VALUE), need) { nights, needMinutes ->
+            DebtState(loaded = true, result = SleepDebt.of(nights, needMinutes, today, zone), needMinutes = needMinutes)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtState())
+
     init {
         viewModelScope.launch { _nextWake.value = scheduler.nextAlarm()?.at?.toLocalTime() }
     }
@@ -58,7 +75,14 @@ class SleepViewModel @Inject constructor(
         settingsRepo.update { it.copy(bedtime = block(it.bedtime)) }
         scheduler.refreshBedtime()
     }
+
+    /** One step of the sleep need stepper. Only the sleep debt reads it, so nothing is rescheduled. */
+    fun stepSleepNeed(up: Boolean) = persist {
+        settingsRepo.update { it.copy(bedtime = it.bedtime.copy(sleepGoalMinutes = SleepDebt.stepNeed(it.bedtime.sleepGoalMinutes, up))) }
+    }
 }
+
+data class DebtState(val loaded: Boolean = false, val result: SleepDebt.Result? = null, val needMinutes: Int = 8 * 60)
 
 data class LastScored(val loaded: Boolean = false, val night: Night? = null, val anyNight: Boolean = false)
 

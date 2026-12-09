@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sleep debt on the Sleep screen, and the Breathe page opened from it. -->
+<resources>
+    <!-- Sleep debt -->
+    <string name="sleepdebt_value">Sleep debt: %1$s</string>
+    <string name="sleepdebt_none">No sleep debt</string>
+    <plurals name="sleepdebt_from">
+        <item quantity="one">From %1$d tracked night in the last %2$d days, against a need of %3$s.</item>
+        <item quantity="other">From %1$d tracked nights in the last %2$d days, against a need of %3$s.</item>
+    </plurals>
+    <plurals name="sleepdebt_track_more">
+        <item quantity="one">Track %1$d night to see your sleep debt</item>
+        <item quantity="other">Track %1$d nights to see your sleep debt</item>
+    </plurals>
+    <plurals name="sleepdebt_tracked_so_far">
+        <item quantity="one">%1$d tracked night in the last %2$d days so far.</item>
+        <item quantity="other">%1$d tracked nights in the last %2$d days so far.</item>
+    </plurals>
+    <string name="sleepdebt_footnote">An estimate from movement, for comparing your own weeks. Not medical advice.</string>
+    <string name="sleepdebt_change">Change</string>
+    <string name="sleepdebt_change_cd">Change sleep need</string>
+    <string name="sleepdebt_need_title">Sleep need</string>
+    <string name="sleepdebt_need_hint">How much sleep you feel best with. Sleep debt is counted against it.</string>
+    <string name="sleepdebt_need_done">Done</string>
+    <string name="sleepdebt_hours">%1$d h</string>
+    <string name="sleepdebt_hours_minutes">%1$d h %2$d min</string>
+</resources>

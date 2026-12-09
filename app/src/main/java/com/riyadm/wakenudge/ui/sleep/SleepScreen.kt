@@ -88,6 +88,7 @@ fun SleepScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val lastScored by viewModel.lastScored.collectAsStateWithLifecycle()
+    val sleepDebt by viewModel.sleepDebt.collectAsStateWithLifecycle()
     var nightOpen by rememberSaveable { mutableStateOf<Long?>(null) }
     val nextWake by viewModel.nextWake.collectAsStateWithLifecycle()
     val is24 = rememberIs24Hour(settings.timeFormat)
@@ -123,6 +124,9 @@ fun SleepScreen(
         ) {
             item {
                 SleepScoreCard(lastScored, is24, onTrack = onOpenSleepTracking, onOpenNight = { nightOpen = it })
+            }
+            if (sleepDebt.loaded) {
+                item { SleepDebtCard(sleepDebt, onStepNeed = { up -> viewModel.stepSleepNeed(up) }) }
             }
             item {
                 SettingsGroup {
