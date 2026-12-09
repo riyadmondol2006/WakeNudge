@@ -129,6 +129,24 @@ class WidgetLogicTest {
         )
     }
 
+    @Test fun `every N weeks and days on, days off are summarised, a broken pattern as plain weekly`() {
+        val monWed = Alarm.maskOf(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        assertEquals(
+            RepeatSummary.EveryWeeks(2, RepeatSummary.Days(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))),
+            RepeatSummary.of(Alarm(repeatDaysMask = monWed, repeatEveryWeeks = 2, repeatAnchorEpochDay = 20_800), DayOfWeek.MONDAY),
+        )
+        assertEquals(
+            RepeatSummary.EveryWeeks(3, RepeatSummary.Weekdays),
+            RepeatSummary.of(Alarm(repeatDaysMask = Alarm.WEEKDAYS_MASK, repeatEveryWeeks = 3, repeatAnchorEpochDay = 20_800), DayOfWeek.MONDAY),
+        )
+        assertEquals(
+            RepeatSummary.Cycle(4, 4),
+            RepeatSummary.of(Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = 20_800), DayOfWeek.MONDAY),
+        )
+        assertEquals(RepeatSummary.Weekdays, RepeatSummary.of(Alarm(repeatDaysMask = Alarm.WEEKDAYS_MASK, repeatEveryWeeks = 2), DayOfWeek.MONDAY))
+        assertEquals(RepeatSummary.Once, RepeatSummary.of(Alarm(cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = 20_800), DayOfWeek.MONDAY))
+    }
+
     @Test fun `individual days start from the first day of the week`() {
         val mask = Alarm.maskOf(listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY.let { DayOfWeek.THURSDAY }))
         val sundayFirst = RepeatSummary.of(Alarm(repeatDaysMask = mask), DayOfWeek.SATURDAY) as RepeatSummary.Days

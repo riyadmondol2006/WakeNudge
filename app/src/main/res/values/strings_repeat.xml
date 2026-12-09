@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rotating repeats: the Pattern row under the day chips in the alarm editor, and the summaries on cards and widgets. -->
+    <string name="repeat_pattern">Pattern</string>
+    <string name="repeat_pattern_weekly">Every week</string>
+    <plurals name="repeat_pattern_weeks">
+        <item quantity="one">Every %d week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <string name="repeat_pattern_cycle">Days on, days off</string>
+    <string name="repeat_starting">Starting</string>
+    <string name="repeat_starting_hint">Weeks are counted from this day.</string>
+    <string name="repeat_first_day_on">First day on</string>
+    <string name="repeat_days_on">Days on</string>
+    <string name="repeat_days_off">Days off</string>
+    <string name="repeat_next_rings">Next rings: %1$s</string>
+
+    <!-- "Every 2 weeks: Mon, Wed". %2$s is the days, as the card shows them for a weekly alarm. -->
+    <plurals name="repeat_summary_weeks">
+        <item quantity="one">Every %1$d week: %2$s</item>
+        <item quantity="other">Every %1$d weeks: %2$s</item>
+    </plurals>
+    <!-- "4 days on, 4 off". -->
+    <plurals name="repeat_summary_cycle">
+        <item quantity="one">%1$d day on, %2$d off</item>
+        <item quantity="other">%1$d days on, %2$d off</item>
+    </plurals>
+</resources>
