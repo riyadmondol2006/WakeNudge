@@ -27,6 +27,9 @@ data class AlarmEditRoute(
 /** Sounds to fall asleep to. Owned by the sounds feature. */
 @Serializable data object SleepSoundsRoute
 
+/** Guided breathing, opened from the Sleep screen. Owned by the breathing feature. */
+@Serializable data object BreatheRoute
+
 /** The habit list, adding and editing habits. Owned by the habits feature. */
 @Serializable data object HabitsRoute
 @Serializable data object HealthRoute
