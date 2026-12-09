@@ -45,7 +45,7 @@ class BackupManagerTest {
         assertEquals(Sample.file.worldClocks, restored.worldClocks)
         assertEquals(Sample.file.exceptionDates, restored.exceptionDates)
         assertEquals(Sample.history, restored.history)
-        assertEquals(ImportCounts(alarms = 3, groups = 1, worldClocks = 2, exceptionDates = 2, history = 2), result.counts)
+        assertEquals(ImportCounts(alarms = 5, groups = 1, worldClocks = 2, exceptionDates = 2, history = 2), result.counts)
     }
 
     @Test fun `a restore re-arms every alarm and redraws the surfaces`() = runTest {

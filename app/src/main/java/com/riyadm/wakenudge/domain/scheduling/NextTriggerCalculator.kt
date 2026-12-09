@@ -102,9 +102,12 @@ class NextTriggerCalculator @Inject constructor() {
 
             else -> sequence {
                 val today = now.toLocalDate()
+                // Every week unless a complete, valid pattern says otherwise (RepeatRule never narrows on bad data).
+                val pattern = RepeatRule.of(alarm)
                 for (offset in 0..HORIZON_DAYS) {
                     val date = today.plusDays(offset.toLong())
                     if (!alarm.repeatsOn(date.dayOfWeek)) continue
+                    if (!RepeatRule.allows(pattern, date)) continue
                     if (!allowed(date)) continue
                     val epochDay = date.toEpochDay()
                     if (!ignoreSkip && alarm.skipEpochDay == epochDay) continue

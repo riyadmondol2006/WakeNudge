@@ -70,6 +70,9 @@ internal class SurfaceText(
         RepeatSummary.Weekdays -> context.getString(R.string.widget_repeat_weekdays)
         RepeatSummary.Weekends -> context.getString(R.string.widget_repeat_weekends)
         is RepeatSummary.Days -> summary.days.joinToString(", ") { shortWeekday(it) }
+        is RepeatSummary.EveryWeeks ->
+            context.resources.getQuantityString(R.plurals.repeat_summary_weeks, summary.weeks, summary.weeks, repeat(summary.days))
+        is RepeatSummary.Cycle -> context.resources.getQuantityString(R.plurals.repeat_summary_cycle, summary.on, summary.on, summary.off)
     }
 
     fun describe(outlook: AlarmOutlook, today: LocalDate): NextAlarmTexts {

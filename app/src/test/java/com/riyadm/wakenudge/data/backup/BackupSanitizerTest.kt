@@ -63,6 +63,41 @@ class BackupSanitizerTest {
         assertEquals(null, a.ringBackground)
     }
 
+    @Test fun `a repeat pattern restores when complete and as every week when not`() {
+        val start = java.time.LocalDate.of(2026, 12, 7).toEpochDay()
+        val biweekly = Alarm(id = 1, repeatDaysMask = Alarm.WEEKDAYS_MASK, repeatEveryWeeks = 2, repeatAnchorEpochDay = start)
+        val shifts = Alarm(id = 2, repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = start)
+        val kept = sanitize(BackupFile(alarms = listOf(biweekly, shifts)))
+        assertEquals(listOf(biweekly, shifts), kept.file.alarms)
+        assertTrue(kept.warnings.toString(), kept.warnings.isEmpty())
+
+        val broken = listOf(
+            biweekly.copy(id = 3, repeatEveryWeeks = 9),
+            biweekly.copy(id = 4, repeatAnchorEpochDay = null),
+            biweekly.copy(id = 5, repeatAnchorEpochDay = Long.MAX_VALUE),
+            shifts.copy(id = 6, cycleOffDays = 0),
+            shifts.copy(id = 7, cycleOnDays = 40),
+        )
+        val out = sanitize(BackupFile(alarms = broken)).file.alarms
+        out.forEachIndexed { i, a ->
+            assertEquals("${broken[i]}", listOf(1, 0, 0), listOf(a.repeatEveryWeeks, a.cycleOnDays, a.cycleOffDays))
+            assertEquals(null, a.repeatAnchorEpochDay)
+            assertEquals("the weekdays are kept", broken[i].repeatDaysMask, a.repeatDaysMask)
+            assertTrue(a.enabled)
+        }
+        // A cycle uses every day; a mask that says otherwise is not allowed to narrow it.
+        assertEquals(Alarm.EVERY_DAY_MASK, sanitize(BackupFile(alarms = listOf(shifts.copy(repeatDaysMask = 3)))).file.alarms.single().repeatDaysMask)
+    }
+
+    @Test fun `an old backup without a repeat pattern restores as every week`() {
+        val json = """{"version":1,"alarms":[{"id":1,"hour":7,"minute":0,"repeatDaysMask":31}]}"""
+        val file = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(BackupFile.serializer(), json)
+        val a = sanitize(file).file.alarms.single()
+        assertEquals(listOf(1, 0, 0), listOf(a.repeatEveryWeeks, a.cycleOnDays, a.cycleOffDays))
+        assertEquals(null, a.repeatAnchorEpochDay)
+        assertEquals(31, a.repeatDaysMask)
+    }
+
     @Test fun `sanitising twice changes nothing more`() {
         val messy = BackupFile(
             alarms = listOf(

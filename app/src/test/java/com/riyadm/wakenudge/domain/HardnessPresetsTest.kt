@@ -149,6 +149,18 @@ class HardnessPresetsTest {
         }
     }
 
+    @Test fun `a level never changes the repeat pattern`() {
+        val shifts = starts[1].copy(repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = 20_800)
+        val biweekly = starts[1].copy(repeatEveryWeeks = 2, repeatAnchorEpochDay = 20_800)
+        for (start in listOf(shifts, biweekly)) for (level in HardnessPresets.levels) {
+            val a = HardnessPresets.apply(level, start)
+            assertEquals(
+                listOf(start.repeatDaysMask, start.repeatEveryWeeks, start.cycleOnDays, start.cycleOffDays, start.repeatAnchorEpochDay),
+                listOf(a.repeatDaysMask, a.repeatEveryWeeks, a.cycleOnDays, a.cycleOffDays, a.repeatAnchorEpochDay),
+            )
+        }
+    }
+
     @Test fun `round trip for each level`() {
         for (level in HardnessPresets.levels) for (start in starts) {
             val a = HardnessPresets.apply(level, start)

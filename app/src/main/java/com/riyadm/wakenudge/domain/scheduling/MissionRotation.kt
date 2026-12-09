@@ -18,10 +18,20 @@ import java.time.temporal.ChronoUnit
 object MissionRotation {
     private val epoch: LocalDate = LocalDate.of(2024, 1, 1) // a Monday
 
-    fun pick(missions: List<MissionConfig>, scheduledAt: Long, reRings: Int, zone: ZoneId, repeatDaysMask: Int = Alarm.EVERY_DAY_MASK): MissionConfig? {
+    fun pick(missions: List<MissionConfig>, scheduledAt: Long, reRings: Int, zone: ZoneId, repeatDaysMask: Int = Alarm.EVERY_DAY_MASK): MissionConfig? =
+        pick(missions, scheduledAt, reRings, zone) { day -> occurrence(day, repeatDaysMask) }
+
+    /**
+     * For an alarm with an every-N-weeks or days-on, days-off pattern the turns are counted in the pattern's own rings
+     * from its start date: counted by weekday alone, a Monday every 2 weeks would always land on the same mission.
+     */
+    fun pick(missions: List<MissionConfig>, scheduledAt: Long, reRings: Int, zone: ZoneId, alarm: Alarm): MissionConfig? =
+        pick(missions, scheduledAt, reRings, zone) { day -> RepeatRule.ringIndex(alarm, day) ?: occurrence(day, alarm.repeatDaysMask) }
+
+    private inline fun pick(missions: List<MissionConfig>, scheduledAt: Long, reRings: Int, zone: ZoneId, turnOf: (LocalDate) -> Long): MissionConfig? {
         if (missions.isEmpty()) return null
         val day = Instant.ofEpochMilli(scheduledAt).atZone(zone).toLocalDate()
-        val turn = occurrence(day, repeatDaysMask) + reRings.coerceAtLeast(0)
+        val turn = turnOf(day) + reRings.coerceAtLeast(0)
         return missions[Math.floorMod(turn, missions.size.toLong()).toInt()]
     }
 
@@ -41,7 +51,7 @@ object MissionRotation {
     /** The alarm as one ring of it asks for it: one mission if it changes each morning and has a choice, otherwise as it is. */
     fun forRing(alarm: Alarm, scheduledAt: Long, reRings: Int, zone: ZoneId): Alarm {
         if (!alarm.antiOversleep.rotateMissions || alarm.missions.size < 2) return alarm
-        val picked = pick(alarm.missions, scheduledAt, reRings, zone, alarm.repeatDaysMask) ?: return alarm
+        val picked = pick(alarm.missions, scheduledAt, reRings, zone, alarm) ?: return alarm
         return alarm.copy(missions = listOf(picked))
     }
 }

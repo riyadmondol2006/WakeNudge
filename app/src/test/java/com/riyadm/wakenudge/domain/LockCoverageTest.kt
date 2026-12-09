@@ -226,6 +226,34 @@ class LockCoverageTest {
         assertEquals(0, scheduler.reschedules)
     }
 
+    @Test fun `a new repeat pattern is a schedule change - refused while locked, and it replaces a skip`() = runBlocking {
+        val a = hard()
+        val everyOther = a.copy(repeatEveryWeeks = 2, repeatAnchorEpochDay = tomorrow + 1)
+        val shifts = a.copy(cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = tomorrow + 1)
+        assertEquals(actions.lockOf(a), actions.save(everyOther).locked())
+        assertEquals(actions.lockOf(a), actions.save(shifts).locked())
+        assertEquals("nothing changed", a, alarms.getAlarm(a.id))
+
+        clock.now = sevenAm - 13 * 3_600_000L
+        alarms.inner.rows[a.id] = a.copy(skipEpochDay = tomorrow)
+        assertTrue(actions.save(everyOther.copy(skipEpochDay = tomorrow)) is ActionResult.Done)
+        assertNull("the skip belonged to the old pattern", alarms.getAlarm(a.id)!!.skipEpochDay)
+
+        alarms.inner.rows[a.id] = alarms.getAlarm(a.id)!!.copy(skipEpochDay = tomorrow + 1)
+        assertTrue(actions.save(alarms.getAlarm(a.id)!!.copy(label = "Early")) is ActionResult.Done)
+        assertEquals("a label fix keeps it", tomorrow + 1, alarms.getAlarm(a.id)!!.skipEpochDay)
+    }
+
+    @Test fun `saving stores a pattern as the scheduler reads it`() = runBlocking {
+        clock.now = sevenAm - 13 * 3_600_000L
+        val id = (actions.save(Alarm(hour = 6, repeatDaysMask = 3, cycleOnDays = 2, cycleOffDays = 2, repeatAnchorEpochDay = tomorrow)) as ActionResult.Done).value
+        assertEquals("a cycle uses every day", Alarm.EVERY_DAY_MASK, alarms.getAlarm(id)!!.repeatDaysMask)
+        val broken = (actions.save(Alarm(hour = 6, repeatDaysMask = 3, repeatEveryWeeks = 9, repeatAnchorEpochDay = tomorrow)) as ActionResult.Done).value
+        val stored = alarms.getAlarm(broken)!!
+        assertEquals(listOf(3, 1, 0, 0), listOf(stored.repeatDaysMask, stored.repeatEveryWeeks, stored.cycleOnDays, stored.cycleOffDays))
+        assertNull(stored.repeatAnchorEpochDay)
+    }
+
     @Test fun `the tile's pause is refused the same way`() = runBlocking {
         val a = hard()
         val entry = mockk<SurfaceEntryPoint> {

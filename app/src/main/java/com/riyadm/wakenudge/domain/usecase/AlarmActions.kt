@@ -8,6 +8,7 @@ import com.riyadm.wakenudge.domain.repository.GroupRepository
 import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.scheduling.EditLock
 import com.riyadm.wakenudge.domain.scheduling.EditLockPolicy
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.scheduling.SurfaceRefresher
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,9 +76,12 @@ class AlarmActions @Inject constructor(
         val stored = if (alarm.id != 0L) alarms.getAlarm(alarm.id) else null
         val hour = alarm.hour.coerceIn(0, 23)
         val minute = alarm.minute.coerceIn(0, 59)
+        // Stored as the scheduler reads it: an incomplete pattern as every week, a cycle with every weekday.
+        val patterned = RepeatRule.normalized(alarm)
         val scheduleChanged = stored == null || stored.hour != hour || stored.minute != minute ||
-            stored.repeatDaysMask != alarm.repeatDaysMask || stored.oneTimeEpochDay != alarm.oneTimeEpochDay
-        val normalized = alarm.copy(
+            stored.repeatDaysMask != patterned.repeatDaysMask || stored.oneTimeEpochDay != alarm.oneTimeEpochDay ||
+            !RepeatRule.samePattern(stored, patterned)
+        val normalized = patterned.copy(
             hour = hour,
             minute = minute,
             label = alarm.label.trim().truncateCodePoints(MAX_LABEL),

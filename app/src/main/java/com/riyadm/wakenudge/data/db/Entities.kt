@@ -61,6 +61,10 @@ data class AlarmEntity(
     val deleteAfterUse: Boolean,
     val afterDismissApp: String? = null,
     val ringBackground: String? = null,
+    val repeatEveryWeeks: Int = 1,
+    val cycleOnDays: Int = 0,
+    val cycleOffDays: Int = 0,
+    val repeatAnchorEpochDay: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -74,6 +78,8 @@ fun AlarmEntity.toDomain() = Alarm(
     skipEpochDay = skipEpochDay, respectExceptions = respectExceptions, ignoreVacation = ignoreVacation,
     upcomingNoticeMinutes = upcomingNoticeMinutes, deleteAfterUse = deleteAfterUse,
     afterDismissApp = afterDismissApp, ringBackground = ringBackground,
+    repeatEveryWeeks = repeatEveryWeeks, cycleOnDays = cycleOnDays, cycleOffDays = cycleOffDays,
+    repeatAnchorEpochDay = repeatAnchorEpochDay,
     createdAt = createdAt, updatedAt = updatedAt,
 )
 
@@ -86,6 +92,8 @@ fun Alarm.toEntity() = AlarmEntity(
     skipEpochDay = skipEpochDay, respectExceptions = respectExceptions, ignoreVacation = ignoreVacation,
     upcomingNoticeMinutes = upcomingNoticeMinutes, deleteAfterUse = deleteAfterUse,
     afterDismissApp = afterDismissApp, ringBackground = ringBackground,
+    repeatEveryWeeks = repeatEveryWeeks, cycleOnDays = cycleOnDays, cycleOffDays = cycleOffDays,
+    repeatAnchorEpochDay = repeatAnchorEpochDay,
     createdAt = createdAt, updatedAt = updatedAt,
 )
 

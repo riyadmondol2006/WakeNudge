@@ -1,6 +1,7 @@
 package com.riyadm.wakenudge.widget
 
 import com.riyadm.wakenudge.domain.model.Alarm
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.TimeFormat
 import com.riyadm.wakenudge.domain.scheduling.NextAlarm
@@ -105,8 +106,24 @@ sealed interface RepeatSummary {
     /** Individual days, ordered starting from the user's first day of the week. */
     data class Days(val days: List<DayOfWeek>) : RepeatSummary
 
+    /** [days] (daily, weekdays, weekends or individual days) in one week out of [weeks]. */
+    data class EveryWeeks(val weeks: Int, val days: RepeatSummary) : RepeatSummary
+
+    /** [on] days on, [off] days off. */
+    data class Cycle(val on: Int, val off: Int) : RepeatSummary
+
     companion object {
         fun of(alarm: Alarm, firstDay: DayOfWeek): RepeatSummary {
+            val days = weekly(alarm, firstDay)
+            if (!alarm.isRepeating) return days
+            return when (val pattern = RepeatRule.of(alarm)) {
+                RepeatRule.Pattern.Weekly -> days
+                is RepeatRule.Pattern.EveryWeeks -> EveryWeeks(pattern.weeks, days)
+                is RepeatRule.Pattern.Cycle -> Cycle(pattern.on, pattern.off)
+            }
+        }
+
+        private fun weekly(alarm: Alarm, firstDay: DayOfWeek): RepeatSummary {
             val mask = alarm.repeatDaysMask and Alarm.EVERY_DAY_MASK
             return when (mask) {
                 0 -> alarm.oneTimeDate?.let(::OnDate) ?: Once

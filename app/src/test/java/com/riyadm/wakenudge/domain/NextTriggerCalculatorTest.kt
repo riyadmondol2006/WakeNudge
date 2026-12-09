@@ -168,4 +168,151 @@ class NextTriggerCalculatorTest {
         val skipped = a.copy(skipEpochDay = LocalDate.of(2026, 10, 22).toEpochDay())
         assertEquals(Suppression.SkippedOnce(LocalDate.of(2026, 10, 22)), calc.suppressionOfNaturalNext(skipped, at(2026, 10, 21, 8, 0), SchedulingContext()))
     }
+
+    // ---- rotating repeats ----------------------------------------------------------------------------------------
+
+    /** Today's rule, written out on its own: the alarm's weekdays, nothing else. The oracle for "defaults change nothing". */
+    private fun weeklyOracle(mask: Int, hour: Int, minute: Int, now: ZonedDateTime): List<ZonedDateTime> {
+        val today = now.toLocalDate()
+        return (0L..400L).map { today.plusDays(it) }
+            .filter { mask and (1 shl (it.dayOfWeek.value - 1)) != 0 }
+            .map { ZonedDateTime.of(it, java.time.LocalTime.of(hour, minute), now.zone) }
+            .filter { it.isAfter(now) }
+    }
+
+    private val monday = LocalDate.of(2026, 12, 7)
+    private val monWed = listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)
+    private fun everyWeeks(n: Int, anchor: LocalDate = monday, days: Collection<DayOfWeek> = monWed, hour: Int = 7, minute: Int = 0) =
+        alarm(hour, minute, days) { copy(repeatEveryWeeks = n, repeatAnchorEpochDay = anchor.toEpochDay()) }
+    private fun cycle(on: Int, off: Int, anchor: LocalDate = monday, hour: Int = 7, minute: Int = 0) =
+        alarm(hour, minute, DayOfWeek.entries) { copy(cycleOnDays = on, cycleOffDays = off, repeatAnchorEpochDay = anchor.toEpochDay()) }
+    private fun dates(list: List<ZonedDateTime>) = list.map { it.toLocalDate() }
+
+    @Test fun `defaults give identical output to today across 400 days for every mask`() {
+        val starts = listOf(at(2026, 12, 9, 6, 0), at(2026, 12, 31, 23, 59), at(2028, 2, 28, 7, 0), at(2026, 3, 7, 12, 0, newYork))
+        for (mask in 1..Alarm.EVERY_DAY_MASK) {
+            for (now in starts) {
+                val a = Alarm(id = 1, hour = 7, minute = 0, repeatDaysMask = mask)
+                assertEquals("mask $mask from $now", weeklyOracle(mask, 7, 0, now), calc.upcoming(a, now, count = 500))
+            }
+        }
+        // And every single day as "now" for a few masks: next() is the oracle's first.
+        for (mask in listOf(Alarm.EVERY_DAY_MASK, Alarm.WEEKDAYS_MASK, Alarm.maskOf(listOf(DayOfWeek.SUNDAY)))) {
+            var now = at(2026, 12, 9, 7, 30)
+            repeat(400) {
+                assertEquals(weeklyOracle(mask, 7, 0, now).first(), calc.next(Alarm(id = 1, repeatDaysMask = mask), now))
+                now = now.plusDays(1)
+            }
+        }
+    }
+
+    @Test fun `corrupt or missing pattern data rings weekly`() {
+        val weekly = alarm(days = monWed)
+        val now = at(2026, 12, 9, 6, 0)
+        val expected = calc.upcoming(weekly, now, count = 100)
+        val corrupt = listOf(
+            weekly.copy(repeatEveryWeeks = 2, repeatAnchorEpochDay = null),
+            weekly.copy(repeatEveryWeeks = 0, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(repeatEveryWeeks = -1, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(repeatEveryWeeks = 9, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(repeatEveryWeeks = 2, repeatAnchorEpochDay = Long.MAX_VALUE),
+            weekly.copy(repeatEveryWeeks = 2, repeatAnchorEpochDay = -5),
+            weekly.copy(cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = null),
+            weekly.copy(cycleOnDays = 4, cycleOffDays = 0, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(cycleOnDays = 0, cycleOffDays = 4, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(cycleOnDays = 99, cycleOffDays = 4, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(cycleOnDays = -4, cycleOffDays = -4, repeatAnchorEpochDay = monday.toEpochDay()),
+            weekly.copy(repeatAnchorEpochDay = monday.toEpochDay()),
+        )
+        for (a in corrupt) assertEquals("$a", expected, calc.upcoming(a, now, count = 100))
+    }
+
+    @Test fun `every 2 weeks rings on its days in every other 7-day block, across the new year`() {
+        val list = calc.upcoming(everyWeeks(2), at(2026, 12, 7, 6, 0), count = 6)
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23), LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 6)),
+            dates(list),
+        )
+        assertTrue(list.all { it.hour == 7 && it.minute == 0 })
+    }
+
+    @Test fun `every 3 and 4 weeks`() {
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 28), LocalDate.of(2027, 1, 18)),
+            dates(calc.upcoming(everyWeeks(3, days = listOf(DayOfWeek.MONDAY)), at(2026, 12, 7, 6, 0), count = 3)),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2027, 1, 4), LocalDate.of(2027, 2, 1)),
+            dates(calc.upcoming(everyWeeks(4, days = listOf(DayOfWeek.MONDAY)), at(2026, 12, 7, 6, 0), count = 3)),
+        )
+    }
+
+    @Test fun `a start date in the future means no ring before it`() {
+        val start = LocalDate.of(2026, 12, 21)
+        assertEquals(at(2026, 12, 21, 7, 0), calc.next(everyWeeks(2, anchor = start), at(2026, 12, 7, 6, 0)))
+        assertEquals(at(2026, 12, 21, 7, 0), calc.next(cycle(4, 4, anchor = start), at(2026, 12, 7, 6, 0)))
+    }
+
+    @Test fun `a start date in the past keeps the rhythm`() {
+        // Anchored a year earlier, Dec 8 2025 (a Monday): 52 weeks on, Dec 7 2026 is an even block, so it rings.
+        val a = everyWeeks(2, anchor = LocalDate.of(2025, 12, 8))
+        assertEquals(LocalDate.of(2026, 12, 7), calc.next(a, at(2026, 12, 7, 6, 0))!!.toLocalDate())
+        assertEquals(LocalDate.of(2026, 12, 21), calc.next(a, at(2026, 12, 10, 6, 0))!!.toLocalDate())
+    }
+
+    @Test fun `days on, days off rings on its on days only`() {
+        val list = calc.upcoming(cycle(4, 4), at(2026, 12, 8, 8, 0), count = 7)
+        assertEquals(listOf(9, 10, 15, 16, 17, 18, 23), list.map { it.dayOfMonth })
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 29), LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 3), LocalDate.of(2027, 1, 7)),
+            dates(calc.upcoming(cycle(2, 3, anchor = LocalDate.of(2026, 12, 28)), at(2026, 12, 1, 0, 0), count = 5)),
+        )
+    }
+
+    @Test fun `the longest patterns are found inside the horizon`() {
+        val ctx = SchedulingContext(exceptionDays = (0L..20L).map { monday.plusDays(it).toEpochDay() }.toSet())
+        assertEquals(LocalDate.of(2027, 1, 4), calc.next(everyWeeks(4, days = listOf(DayOfWeek.MONDAY)), at(2026, 12, 7, 8, 0), ctx)!!.toLocalDate())
+        assertEquals(monday.plusDays(28), calc.next(cycle(14, 14), at(2026, 12, 7, 8, 0), ctx)!!.toLocalDate())
+    }
+
+    @Test fun `patterns keep the wall-clock time across daylight-saving changes`() {
+        // New York 2026-03-08 (a Sunday) jumps from 02:00 to 03:00.
+        val sundays = everyWeeks(2, anchor = LocalDate.of(2026, 3, 8), days = listOf(DayOfWeek.SUNDAY), hour = 2, minute = 30)
+        val list = calc.upcoming(sundays, at(2026, 3, 7, 12, 0, newYork), count = 2)
+        assertEquals(LocalDate.of(2026, 3, 8), list[0].toLocalDate())
+        assertEquals(3, list[0].hour) // the gap moves it forward, it is not dropped
+        assertEquals(LocalDate.of(2026, 3, 22), list[1].toLocalDate())
+        assertEquals(2, list[1].hour)
+
+        // 2026-11-01: 01:30 happens twice. A 1 on, 1 off cycle rings once that day, at the first one, then on Nov 3.
+        val shifts = cycle(1, 1, anchor = LocalDate.of(2026, 11, 1), hour = 1, minute = 30)
+        val first = calc.next(shifts, at(2026, 11, 1, 0, 0, newYork))!!
+        assertEquals(java.time.ZoneOffset.ofHours(-4), first.offset)
+        assertEquals(LocalDate.of(2026, 11, 3), calc.next(shifts, first.plusMinutes(1))!!.toLocalDate())
+    }
+
+    @Test fun `skip next on a pattern suppresses only that ring`() {
+        val a = everyWeeks(2).copy(skipEpochDay = LocalDate.of(2026, 12, 9).toEpochDay())
+        assertEquals(listOf(7, 21, 23), calc.upcoming(a, at(2026, 12, 7, 6, 0), count = 3).map { it.dayOfMonth })
+        val c = cycle(2, 2).copy(skipEpochDay = monday.toEpochDay())
+        assertEquals(listOf(8, 11, 12), calc.upcoming(c, at(2026, 12, 7, 6, 0), count = 3).map { it.dayOfMonth })
+        assertEquals(Suppression.SkippedOnce(monday), calc.suppressionOfNaturalNext(c, at(2026, 12, 7, 6, 0), SchedulingContext()))
+    }
+
+    @Test fun `exception days and vacation apply on top of a pattern`() {
+        val ctx = SchedulingContext(exceptionDays = setOf(LocalDate.of(2026, 12, 9).toEpochDay()))
+        assertEquals(LocalDate.of(2026, 12, 21), calc.next(everyWeeks(2), at(2026, 12, 7, 8, 0), ctx)!!.toLocalDate())
+        assertEquals(LocalDate.of(2026, 12, 9), calc.next(everyWeeks(2).copy(respectExceptions = false), at(2026, 12, 7, 8, 0), ctx)!!.toLocalDate())
+        assertEquals(Suppression.Exception(LocalDate.of(2026, 12, 9)), calc.suppressionOfNaturalNext(everyWeeks(2), at(2026, 12, 7, 8, 0), ctx))
+
+        // Back from vacation on an off day: the next on day rings, not the day of return.
+        val vacation = SchedulingContext(vacation = VacationMode(enabled = true, resumeEpochDay = LocalDate.of(2026, 12, 12).toEpochDay()))
+        assertEquals(LocalDate.of(2026, 12, 15), calc.next(cycle(4, 4), at(2026, 12, 7, 6, 0), vacation)!!.toLocalDate())
+        assertEquals(LocalDate.of(2026, 12, 7), calc.next(cycle(4, 4).copy(ignoreVacation = true), at(2026, 12, 7, 6, 0), vacation)!!.toLocalDate())
+    }
+
+    @Test fun `a one-time alarm ignores stray pattern fields`() {
+        val once = alarm { copy(repeatEveryWeeks = 2, cycleOnDays = 3, cycleOffDays = 3, repeatAnchorEpochDay = LocalDate.of(2027, 6, 1).toEpochDay()) }
+        assertEquals(at(2026, 12, 7, 7, 0), calc.next(once, at(2026, 12, 7, 6, 0)))
+    }
 }

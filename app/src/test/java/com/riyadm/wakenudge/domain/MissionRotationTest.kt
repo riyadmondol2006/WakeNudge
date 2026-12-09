@@ -80,4 +80,25 @@ class MissionRotationTest {
         assertEquals(single, MissionRotation.forRing(single, scheduled, 0, berlin))
         assertNull(MissionRotation.pick(emptyList(), scheduled, 0, berlin))
     }
+
+    @Test fun `an every-2-weeks or days-on-days-off alarm still turns through its missions ring by ring`() {
+        val calc = NextTriggerCalculator()
+        val monday = LocalDate.of(2026, 12, 7)
+        val mon = Alarm.maskOf(listOf(DayOfWeek.MONDAY))
+        val base = Alarm(id = 1, hour = 7, minute = 0, missions = two, antiOversleep = AntiOversleepSettings(rotateMissions = true))
+        val patterns = listOf(
+            // Counting weekdays alone, a Monday every 2 weeks is always an even turn and would always get the same one.
+            base.copy(repeatDaysMask = mon, repeatEveryWeeks = 2, repeatAnchorEpochDay = monday.toEpochDay()),
+            base.copy(repeatDaysMask = Alarm.maskOf(listOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)), repeatEveryWeeks = 4, repeatAnchorEpochDay = monday.toEpochDay()),
+            // 7 on, 7 off has the same problem with every day counted.
+            base.copy(repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 7, cycleOffDays = 7, repeatAnchorEpochDay = monday.toEpochDay()),
+            base.copy(repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 3, cycleOffDays = 4, repeatAnchorEpochDay = monday.toEpochDay()),
+        )
+        for (alarm in patterns) {
+            var from = ZonedDateTime.of(monday.minusDays(3), LocalTime.NOON, berlin)
+            val rings = (0 until 16).map { calc.next(alarm, from)!!.also { from = it.plusMinutes(1) } }
+            val picked = rings.map { MissionRotation.forRing(alarm, it.toInstant().toEpochMilli(), 0, berlin).missions.single() }
+            picked.zipWithNext().forEach { (a, b) -> assertNotEquals("$alarm", a, b) }
+        }
+    }
 }

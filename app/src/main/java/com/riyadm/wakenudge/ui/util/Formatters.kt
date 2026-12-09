@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.domain.model.Alarm
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.model.TimeFormat
 import java.time.DayOfWeek
 import java.time.Duration
@@ -36,6 +37,17 @@ object Formatters {
 
     /** Short summary of when an alarm repeats, ordered from the user's first day of the week. */
     fun repeatSummary(context: Context, alarm: Alarm, firstDay: DayOfWeek, locale: Locale = Locale.getDefault()): String {
+        val days = weekdaySummary(context, alarm, firstDay, locale)
+        if (!alarm.isRepeating) return days
+        return when (val pattern = RepeatRule.of(alarm)) {
+            RepeatRule.Pattern.Weekly -> days
+            is RepeatRule.Pattern.EveryWeeks ->
+                context.resources.getQuantityString(R.plurals.repeat_summary_weeks, pattern.weeks, pattern.weeks, days)
+            is RepeatRule.Pattern.Cycle -> context.resources.getQuantityString(R.plurals.repeat_summary_cycle, pattern.on, pattern.on, pattern.off)
+        }
+    }
+
+    private fun weekdaySummary(context: Context, alarm: Alarm, firstDay: DayOfWeek, locale: Locale): String {
         val mask = alarm.repeatDaysMask
         return when {
             mask == 0 -> alarm.oneTimeDate?.let { dateShort(it, locale) } ?: context.getString(R.string.repeat_once)

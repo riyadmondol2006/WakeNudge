@@ -27,6 +27,7 @@ import com.riyadm.wakenudge.domain.repository.GroupRepository
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.domain.scheduling.EditLock
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.usecase.ActionResult
 import com.riyadm.wakenudge.domain.usecase.AlarmActions
 import android.content.Context
@@ -227,6 +228,21 @@ class AlarmEditViewModel @Inject constructor(
         commit(s, picked.alarm)
     }
 
+    /** "Pattern": every week (1) or every 2 to 4 weeks, starting by default on the day it would ring next. */
+    fun setRepeatEveryWeeks(weeks: Int) = update { RepeatRule.everyWeeks(it, weeks, nextRingDay(it)) }
+
+    /** "Days on, days off", starting by default on the day it would ring next on every day. */
+    fun setCycle(on: Int, off: Int) = update { RepeatRule.cycle(it, on, off, nextRingDay(it.copy(repeatDaysMask = Alarm.EVERY_DAY_MASK))) }
+
+    fun setRepeatStart(date: java.time.LocalDate) = update { it.copy(repeatAnchorEpochDay = date.toEpochDay()) }
+
+    /** The day [alarm] would ring next if it repeated every week, the default start of a pattern; today if never. */
+    private fun nextRingDay(alarm: Alarm): java.time.LocalDate {
+        val now = time.now()
+        val weekly = RepeatRule.normalized(alarm.copy(enabled = true, repeatEveryWeeks = 1, cycleOnDays = 0, cycleOffDays = 0, repeatAnchorEpochDay = null))
+        return calculator.next(weekly, now)?.toLocalDate() ?: now.toLocalDate()
+    }
+
     /** No mercy was picked after its warning: the warning is shown only the first time, ever. */
     fun confirmNoMercy() {
         viewModelScope.launch { runCatching { settingsRepo.update { it.copy(noMercyConfirmed = true) } } }
@@ -310,7 +326,8 @@ class AlarmEditViewModel @Inject constructor(
         upcomingJob?.cancel()
         upcomingJob = viewModelScope.launch {
             val ctx = contextProvider.load().forAlarm(alarm.copy(enabled = true))
-            val list = calculator.upcoming(alarm.copy(enabled = true), time.now(), ctx, count = 3)
+            // Five, for the pattern's "Next rings"; the time card shows the first three.
+            val list = calculator.upcoming(alarm.copy(enabled = true), time.now(), ctx, count = 5)
             _state.value = _state.value.copy(upcoming = list)
         }
     }
@@ -340,7 +357,8 @@ class AlarmEditViewModel @Inject constructor(
             // Setting a time or schedule means "ring for me" (enable) and replaces a pending "skip next"; fixing a typo
             // in the label of an alarm the user switched off must not quietly turn it back on.
             val scheduleChanged = current == null || current.hour != d.hour || current.minute != d.minute ||
-                current.repeatDaysMask != d.repeatDaysMask || current.oneTimeEpochDay != d.oneTimeEpochDay
+                current.repeatDaysMask != d.repeatDaysMask || current.oneTimeEpochDay != d.oneTimeEpochDay ||
+                !RepeatRule.samePattern(current, RepeatRule.normalized(d))
             val toSave = if (current == null) {
                 d.copy(id = 0, enabled = true, skipEpochDay = null)
             } else {
