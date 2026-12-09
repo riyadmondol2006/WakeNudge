@@ -144,6 +144,8 @@ object Sample {
         ),
         Alarm(id = 2, label = "Flight", hour = 4, minute = 15, oneTimeEpochDay = 20_500, deleteAfterUse = true, ignoreVacation = true),
         Alarm(id = 5, hour = 23, minute = 59, enabled = false, repeatDaysMask = Alarm.maskOf(listOf(DayOfWeek.SUNDAY))),
+        Alarm(id = 6, label = "Early shift", hour = 5, minute = 10, repeatDaysMask = Alarm.maskOf(listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY)), repeatEveryWeeks = 2, repeatAnchorEpochDay = 20_430),
+        Alarm(id = 7, label = "Rota", hour = 6, minute = 0, repeatDaysMask = Alarm.EVERY_DAY_MASK, cycleOnDays = 4, cycleOffDays = 4, repeatAnchorEpochDay = 20_431),
     )
 
     val settings = AppSettings(

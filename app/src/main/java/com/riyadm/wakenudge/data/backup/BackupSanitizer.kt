@@ -2,6 +2,7 @@ package com.riyadm.wakenudge.data.backup
 
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.domain.model.Alarm
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.model.AlarmEvent
 import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AppPackages
@@ -190,13 +191,21 @@ object BackupSanitizer {
             val label = text(a.label, MAX_LABEL)
             val sound = sound(a.sound)
             noteDeviceBoundSound(sound)
+            // A repeat pattern that is not complete and in range restores as every week (and a cycle with every day), the
+            // way the scheduler would read it anyway. An older file has none and restores as every week.
+            val pattern = RepeatRule.normalized(a.copy(repeatDaysMask = mask))
+            if (pattern.repeatDaysMask != mask || !RepeatRule.samePattern(pattern, a)) clamped++
             return a.copy(
                 label = label,
                 hour = int(a.hour, 0..23),
                 minute = int(a.minute, 0..59),
                 enabled = enabled,
-                repeatDaysMask = mask,
+                repeatDaysMask = pattern.repeatDaysMask,
                 oneTimeEpochDay = date,
+                repeatEveryWeeks = pattern.repeatEveryWeeks,
+                cycleOnDays = pattern.cycleOnDays,
+                cycleOffDays = pattern.cycleOffDays,
+                repeatAnchorEpochDay = pattern.repeatAnchorEpochDay,
                 groupId = group,
                 sound = sound,
                 volume = volume(a.volume),
