@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -51,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.riyadm.wakenudge.R
+import com.riyadm.wakenudge.data.extras.RecordedSoundStore
+import com.riyadm.wakenudge.domain.extras.RecordedSoundRules
 import com.riyadm.wakenudge.domain.model.SoundMode
 import com.riyadm.wakenudge.domain.model.SoundSettings
 import com.riyadm.wakenudge.domain.model.SoundSource
@@ -71,6 +76,11 @@ fun rememberSoundTitle(sound: SoundSettings): String {
     val bundledName = BundledTones.byId(sound.bundledId)?.let { stringResource(it.nameRes) } ?: stringResource(R.string.tone_sunrise)
     // Shown while a song's or ringtone's name is being looked up, and when it has none: never "Random" for one sound.
     val fallback = stringResource(R.string.sound_custom_fallback)
+    // A recording is named by its length, read from its name; only whether it is still there needs the disk.
+    val recording = recordingName(sound)
+    val recordingThere by produceState(initialValue = true, sound.uri, recording) {
+        value = recording == null || withContext(Dispatchers.IO) { RecordedSoundStore.isPresent(sound.uri) }
+    }
     val custom = produceState(initialValue = "", sound) {
         value = withContext(Dispatchers.IO) {
             when {
@@ -78,6 +88,7 @@ fun rememberSoundTitle(sound: SoundSettings): String {
                 sound.mode == SoundMode.RANDOM_CUSTOM -> ""
                 sound.source == SoundSource.BUNDLED -> ""
                 sound.uri == null -> ""
+                RecordedSoundRules.isRecording(sound.uri) -> ""
                 else -> uriTitle(context, Uri.parse(sound.uri), sound.source == SoundSource.SYSTEM)
             }
         }
@@ -90,9 +101,18 @@ fun rememberSoundTitle(sound: SoundSettings): String {
         } else {
             pluralStringResource(R.plurals.sound_random_custom_summary, sound.playlist.size, sound.playlist.size)
         }
-        SoundMode.SINGLE -> if (sound.source == SoundSource.BUNDLED) bundledName else custom.value.ifBlank { fallback }
+        SoundMode.SINGLE -> when {
+            sound.source == SoundSource.BUNDLED -> bundledName
+            recording != null && !recordingThere -> stringResource(R.string.rec_sound_missing)
+            recording != null -> (RecordedSoundRules.secondsOf(recording) ?: 1).let { pluralStringResource(R.plurals.rec_sound_title, it, it) }
+            else -> custom.value.ifBlank { fallback }
+        }
     }
 }
+
+/** The recording a single custom sound plays, or null when it plays something else. */
+private fun recordingName(sound: SoundSettings): String? =
+    if (sound.mode == SoundMode.SINGLE && sound.source == SoundSource.CUSTOM) RecordedSoundRules.nameOf(sound.uri) else null
 
 internal fun uriTitle(context: android.content.Context, uri: Uri, isRingtone: Boolean): String {
     if (isRingtone) {
@@ -115,10 +135,13 @@ fun SoundPickerSheet(
     onChange: (SoundSettings) -> Unit,
     onDismiss: () -> Unit,
     previewer: SoundPreviewer,
+    /** Offer "Record my own…": the alarm editor and the new-alarm defaults do; the timer sound does not. */
+    allowRecording: Boolean = false,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val haptics = LocalWakeHaptics.current
+    var showRecorder by remember { mutableStateOf(false) }
     val playing by previewer.playing.collectAsState()
     val failed by previewer.failed.collectAsState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -228,11 +251,23 @@ fun SoundPickerSheet(
                                 Icon(Icons.Outlined.AudioFile, null, Modifier.padding(end = 8.dp))
                                 Text(stringResource(R.string.sound_my_audio))
                             }
+                            if (allowRecording) {
+                                OutlinedButton(onClick = { previewer.stop(); showRecorder = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Outlined.Mic, null, Modifier.padding(end = 8.dp))
+                                    Text(stringResource(R.string.rec_open))
+                                }
+                            }
                             if (sound.source != SoundSource.BUNDLED && sound.uri != null) {
                                 Text(
                                     stringResource(R.string.sound_current, rememberSoundTitle(sound)),
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                                 )
+                                if (recordingName(sound) != null) {
+                                    val there by produceState(initialValue = true, sound.uri) {
+                                        value = withContext(Dispatchers.IO) { RecordedSoundStore.isPresent(sound.uri) }
+                                    }
+                                    if (!there) PickerHint(stringResource(R.string.rec_sound_missing_hint), isError = true)
+                                }
                             }
                         }
                     }
@@ -284,6 +319,16 @@ fun SoundPickerSheet(
             }
             item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 24.dp)) }
         }
+    }
+    if (showRecorder) {
+        SoundRecorderSheet(
+            previewer = previewer,
+            onUse = { uri ->
+                showRecorder = false
+                onChange(sound.copy(mode = SoundMode.SINGLE, source = SoundSource.CUSTOM, uri = uri))
+            },
+            onDismiss = { showRecorder = false },
+        )
     }
 }
 
