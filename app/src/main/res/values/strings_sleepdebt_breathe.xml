@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sleep debt on the Sleep screen, and the Breathe page opened from it. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Sleep debt -->
+    <string name="sleepdebt_value">Sleep debt: %1$s</string>
+    <string name="sleepdebt_none">No sleep debt</string>
+    <plurals name="sleepdebt_from">
+        <item quantity="one">From %1$d tracked night in the last %2$d days, against a need of %3$s.</item>
+        <item quantity="other">From %1$d tracked nights in the last %2$d days, against a need of %3$s.</item>
+    </plurals>
+    <plurals name="sleepdebt_track_more">
+        <item quantity="one">Track %1$d night to see your sleep debt</item>
+        <item quantity="other">Track %1$d nights to see your sleep debt</item>
+    </plurals>
+    <plurals name="sleepdebt_tracked_so_far">
+        <item quantity="one">%1$d tracked night in the last %2$d days so far.</item>
+        <item quantity="other">%1$d tracked nights in the last %2$d days so far.</item>
+    </plurals>
+    <string name="sleepdebt_footnote">An estimate from movement, for comparing your own weeks. Not medical advice.</string>
+    <string name="sleepdebt_change">Change</string>
+    <string name="sleepdebt_change_cd">Change sleep need</string>
+    <string name="sleepdebt_need_title">Sleep need</string>
+    <string name="sleepdebt_need_hint">How much sleep you feel best with. Sleep debt is counted against it.</string>
+    <string name="sleepdebt_need_done">Done</string>
+    <string name="sleepdebt_hours">%1$d h</string>
+    <string name="sleepdebt_hours_minutes">%1$d h %2$d min</string>
+
+    <!-- Breathe -->
+    <string name="breathe_title">Breathe</string>
+    <string name="breathe_summary">A way to wind down. Not a treatment.</string>
+    <string name="breathe_rhythm">Rhythm</string>
+    <string name="breathe_rhythm_slow">Slow</string>
+    <string name="breathe_rhythm_box">Box</string>
+    <!-- The technique is written with hyphens everywhere it is taught. -->
+    <string name="breathe_rhythm_478" tools:ignore="TypographyDashes">4-7-8</string>
+    <string name="breathe_rhythm_slow_hint">Breathe in for 4, out for 6.</string>
+    <string name="breathe_rhythm_box_hint">In for 4, hold for 4, out for 4, hold for 4.</string>
+    <string name="breathe_rhythm_478_hint">In for 4, hold for 7, out for 8.</string>
+    <string name="breathe_length">Length</string>
+    <string name="breathe_start">Start</string>
+    <string name="breathe_stop">Stop</string>
+    <string name="breathe_in">In</string>
+    <string name="breathe_hold">Hold</string>
+    <string name="breathe_out">Out</string>
+    <plurals name="breathe_session_left">
+        <item quantity="one">About %1$d min left</item>
+        <item quantity="other">About %1$d min left</item>
+    </plurals>
+    <string name="breathe_done">Done. Good night.</string>
+    <string name="breathe_vibration_on">No sound, so it works over sleep sounds. A soft vibration marks each change; Haptic feedback in Settings, Appearance and format turns it off.</string>
+    <string name="breathe_vibration_off">No sound and no vibration, so it works over sleep sounds.</string>
+</resources>

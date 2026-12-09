@@ -77,6 +77,8 @@ import com.riyadm.wakenudge.ui.report.ReportScreen
 import com.riyadm.wakenudge.ui.report.ReportNav
 import com.riyadm.wakenudge.ui.nav.SleepTrackRoute
 import com.riyadm.wakenudge.ui.nav.SleepSoundsRoute
+import com.riyadm.wakenudge.ui.nav.BreatheRoute
+import com.riyadm.wakenudge.ui.breathe.BreatheScreen
 import com.riyadm.wakenudge.ui.nav.HabitsRoute
 import com.riyadm.wakenudge.ui.habits.HabitsScreen
 import androidx.compose.material.icons.outlined.Insights
@@ -232,6 +234,7 @@ private fun AppNavHost(nav: NavHostController) {
                 onCreateAlarm = onceResumed2 { h, m -> nav.navigate(AlarmEditRoute(alarmId = 0, hour = h, minute = m)) },
                 onOpenSleepTracking = dropUnlessResumed { nav.navigate(SleepTrackRoute) },
                 onOpenSleepSounds = dropUnlessResumed { nav.navigate(SleepSoundsRoute) },
+                onOpenBreathe = dropUnlessResumed { nav.navigate(BreatheRoute) },
                 onOpenSleepReport = dropUnlessResumed {
                     ReportTabRequest.pending.value = ReportTab.SLEEP
                     // The same move as tapping Report in the bottom bar.
@@ -245,6 +248,11 @@ private fun AppNavHost(nav: NavHostController) {
         }
         composable<SleepTrackRoute> { SleepTrackScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
         composable<SleepSoundsRoute> { SleepSoundsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
+        composable<BreatheRoute> { entry ->
+            // Not dropUnlessResumed: a ring covers this screen and it must still close behind it. Popping only its own entry
+            // keeps a second call (a ring and the end of a session together) from popping the Sleep screen too.
+            BreatheScreen(onClose = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() })
+        }
         composable<HabitsRoute> { HabitsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
         composable<SettingsRoute> {
             SettingsScreen(

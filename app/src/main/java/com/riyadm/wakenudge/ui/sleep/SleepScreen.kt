@@ -2,6 +2,7 @@ package com.riyadm.wakenudge.ui.sleep
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -83,11 +84,13 @@ fun SleepScreen(
     onOpenSleepTracking: () -> Unit,
     onOpenSleepSounds: () -> Unit,
     onOpenSleepReport: () -> Unit,
+    onOpenBreathe: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SleepViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val lastScored by viewModel.lastScored.collectAsStateWithLifecycle()
+    val sleepDebt by viewModel.sleepDebt.collectAsStateWithLifecycle()
     var nightOpen by rememberSaveable { mutableStateOf<Long?>(null) }
     val nextWake by viewModel.nextWake.collectAsStateWithLifecycle()
     val is24 = rememberIs24Hour(settings.timeFormat)
@@ -124,6 +127,9 @@ fun SleepScreen(
             item {
                 SleepScoreCard(lastScored, is24, onTrack = onOpenSleepTracking, onOpenNight = { nightOpen = it })
             }
+            if (sleepDebt.loaded) {
+                item { SleepDebtCard(sleepDebt, onStepNeed = { up -> viewModel.stepSleepNeed(up) }) }
+            }
             item {
                 SettingsGroup {
                     item { shape ->
@@ -142,6 +148,15 @@ fun SleepScreen(
                             icon = Icons.Outlined.MusicNote,
                             shape = shape,
                             onClick = onOpenSleepSounds,
+                        )
+                    }
+                    item { shape ->
+                        NavRow(
+                            title = stringResource(R.string.breathe_title),
+                            summary = stringResource(R.string.breathe_summary),
+                            icon = Icons.Outlined.Air,
+                            shape = shape,
+                            onClick = onOpenBreathe,
                         )
                     }
                 }
