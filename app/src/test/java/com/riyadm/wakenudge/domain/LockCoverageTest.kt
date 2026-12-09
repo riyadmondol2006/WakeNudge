@@ -330,6 +330,8 @@ class LockCoverageTest {
             "duplicate" to Kind.STRENGTHENS, "setFilter" to Kind.NONE, "getState" to Kind.NONE, "getEvents" to Kind.NONE,
             // Read-only look at the next alarm, and a flag for a one-time card: neither changes an alarm.
             "refreshReadiness" to Kind.NONE, "getReadiness" to Kind.NONE, "dismissLevelsCard" to Kind.NONE,
+            // A nap only adds an alarm (through AlarmActions.save); its Undo is a delete, through the same lock.
+            "startNap" to Kind.STRENGTHENS, "undoNap" to Kind.GUARDED, "napRingsAt" to Kind.NONE,
         ),
         SettingsViewModel::class.java to mapOf(
             "setVacation" to Kind.GUARDED,

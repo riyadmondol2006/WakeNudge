@@ -110,6 +110,10 @@ fun AlarmsScreen(
     }
     val context = LocalContext.current
     val resources = LocalResources.current
+    val is24 = rememberIs24Hour(state.settings.timeFormat)
+    val is24Now by androidx.compose.runtime.rememberUpdatedState(is24)
+    val locale = com.riyadm.wakenudge.ui.util.currentLocale()
+    var napSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -160,8 +164,28 @@ fun AlarmsScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(event.alarm)
                 }
+                is AlarmsEvent.NapSet -> {
+                    val result = snackbar.showSnackbar(
+                        message = resources.getString(R.string.nap_snackbar, TimeText.format(event.hour, event.minute, is24Now, locale)),
+                        actionLabel = resources.getString(R.string.snackbar_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoNap(event.id)
+                }
             }
         }
+    }
+
+    if (napSheet) {
+        NapSheet(
+            is24 = is24,
+            ringsAt = viewModel::napRingsAt,
+            onStart = { minutes, label ->
+                napSheet = false
+                viewModel.startNap(minutes, label)
+            },
+            onDismiss = { napSheet = false },
+        )
     }
 
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -182,16 +206,20 @@ fun AlarmsScreen(
             )
         },
         floatingActionButton = {
-            val interaction = rememberInteractionSource()
-            FloatingActionButton(
-                onClick = { onEditAlarm(0) },
-                interactionSource = interaction,
-                shape = PolygonShape(Blobs.Cookie),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                modifier = Modifier.size(84.dp).pressScale(interaction, 0.9f),
-            ) { Icon(Icons.Filled.Add, stringResource(R.string.alarms_add), Modifier.size(32.dp)) }
+            // Nap sits level with Add, in the band the list already keeps clear below its last card.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                NapButton(onClick = { napSheet = true })
+                val interaction = rememberInteractionSource()
+                FloatingActionButton(
+                    onClick = { onEditAlarm(0) },
+                    interactionSource = interaction,
+                    shape = PolygonShape(Blobs.Cookie),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                    modifier = Modifier.size(84.dp).pressScale(interaction, 0.9f),
+                ) { Icon(Icons.Filled.Add, stringResource(R.string.alarms_add), Modifier.size(32.dp)) }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

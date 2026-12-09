@@ -17,6 +17,7 @@ import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.scheduling.EditLock
 import com.riyadm.wakenudge.domain.scheduling.EditLockPolicy
+import com.riyadm.wakenudge.domain.scheduling.NapAlarm
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator
 import com.riyadm.wakenudge.domain.usecase.ActionResult
 import com.riyadm.wakenudge.domain.usecase.ActiveRingQuery
@@ -87,6 +88,9 @@ sealed interface AlarmsEvent {
 
     /** A copy was added; the snackbar offers to open it, since it looks exactly like the original. */
     data class Duplicated(val id: Long) : AlarmsEvent
+
+    /** A nap alarm was set for [hour]:[minute]; Undo deletes it again. */
+    data class NapSet(val id: Long, val hour: Int, val minute: Int) : AlarmsEvent
 }
 
 @HiltViewModel
@@ -208,6 +212,40 @@ class AlarmsViewModel @Inject constructor(
 
     fun duplicate(item: AlarmItem) = viewModelScope.launch {
         actions.duplicate(item.alarm.id)?.let { _events.send(AlarmsEvent.Duplicated(it)) }
+    }
+
+    /** When a nap of [minutes] started now would ring, for the sheet's "Rings at 14:35". */
+    fun napRingsAt(minutes: Int): ZonedDateTime = NapAlarm.ringAt(time.now(), minutes)
+
+    private var napSaving = false
+
+    /**
+     * Sets a nap alarm the way the editor saves a new one, so scheduling, Alarm Health, the widgets and the tile see an
+     * ordinary alarm. The list drops its group filter: a nap has no group and would otherwise be out of sight.
+     */
+    fun startNap(minutes: Int, label: String) {
+        if (napSaving) return
+        napSaving = true
+        persist {
+            try {
+                val alarm = NapAlarm.create(time.now(), minutes, settings.current().defaults, label)
+                when (val r = actions.save(alarm)) {
+                    is ActionResult.Done -> {
+                        filter.value = null
+                        _events.send(AlarmsEvent.NapSet(r.value, alarm.hour, alarm.minute))
+                    }
+                    is ActionResult.Locked -> _events.send(AlarmsEvent.Locked(r.lock))
+                    ActionResult.NotFound -> Unit
+                }
+            } finally {
+                napSaving = false
+            }
+        }
+    }
+
+    /** Undo of a nap just set: deleted, its trigger cancelled, as a delete from its card would. */
+    fun undoNap(id: Long) = persist {
+        (actions.delete(id) as? ActionResult.Locked)?.let { _events.send(AlarmsEvent.Locked(it.lock)) }
     }
 
     // Each of these can silence alarms other than the one on a card, so each goes through the same lock as a card's switch.

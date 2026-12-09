@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nap alarm (alarm list): a one-time alarm in a few minutes, from a button beside Add alarm. -->
+    <string name="nap_button">Nap</string>
+    <string name="nap_button_cd">Nap alarm</string>
+    <string name="nap_title">Nap alarm</string>
+    <string name="nap_body">Rings once, even while alarms are paused, and deletes itself when you dismiss it.</string>
+    <string name="nap_minutes">%1$d min</string>
+    <string name="nap_rings_at">Rings at %1$s</string>
+    <string name="nap_start">Start</string>
+    <string name="nap_cancel">Cancel</string>
+    <!-- Stored as the alarm's label. -->
+    <string name="nap_label">Nap</string>
+    <string name="nap_snackbar">Nap alarm at %1$s</string>
+</resources>
