@@ -16,6 +16,7 @@ import com.riyadm.wakenudge.domain.model.MissionConfig
 import com.riyadm.wakenudge.domain.model.MissionType
 import com.riyadm.wakenudge.domain.model.PuzzleKind
 import com.riyadm.wakenudge.domain.model.SnoozeSettings
+import com.riyadm.wakenudge.domain.extras.RecordedSoundRules
 import com.riyadm.wakenudge.domain.model.SoundMode
 import com.riyadm.wakenudge.domain.model.SoundSettings
 import com.riyadm.wakenudge.domain.model.SoundSource
@@ -222,10 +223,13 @@ object BackupSanitizer {
         private fun displayName(label: String, alarm: Alarm): String =
             label.ifBlank { String.format(Locale.ROOT, "%02d:%02d", alarm.hour.coerceIn(0, 23), alarm.minute.coerceIn(0, 59)) }
 
-        /** Content URIs name files and ringtones of the device that made the backup; they may not exist here. */
+        /**
+         * Content URIs name files and ringtones of the device that made the backup, and a recorded sound's file is never in
+         * a backup; they may not exist here.
+         */
         private fun noteDeviceBoundSound(sound: SoundSettings) {
             val own = if (sound.source == SoundSource.BUNDLED) null else sound.uri
-            if ((listOfNotNull(own) + sound.playlist).any { it.startsWith("content://") }) deviceBoundSounds++
+            if ((listOfNotNull(own) + sound.playlist).any { it.startsWith("content://") || RecordedSoundRules.isRecording(it) }) deviceBoundSounds++
         }
 
         fun sound(s: SoundSettings): SoundSettings {

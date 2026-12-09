@@ -417,6 +417,22 @@ class BackupManagerTest {
         assertEquals(2, warning.count)
     }
 
+    @Test fun `a recorded sound counts as one from the other device, since its file is never in a backup`() = runTest {
+        val rig = BackupRig()
+        val recording = "file:///data/user/0/com.riyadm.wakenudge/files/recorded_sounds/0123456789abcdef0123456789abcdef_12.m4a"
+        val json = backupJson(
+            alarms = """[{"id":1,"sound":{"source":"CUSTOM","uri":"$recording"}},
+                {"id":2,"sound":{"source":"BUNDLED","bundledId":"chime","uri":"$recording"}},
+                {"id":3}]""",
+        )
+        val result = rig.manager.import(json).success()
+        val warning = result.warnings.single { it.message == R.plurals.backup_warn_device_sounds }
+        // The second alarm plays a bundled tone; the URI it still carries is never played.
+        assertEquals(1, warning.count)
+        // The URI itself is kept: on the same phone, the recording may still be there.
+        assertEquals(recording, rig.store.contents.alarms.first { it.id == 1L }.sound.uri)
+    }
+
     @Test fun `missions that need setup but carry none are called out per alarm`() = runTest {
         val rig = BackupRig()
         val json = backupJson(
