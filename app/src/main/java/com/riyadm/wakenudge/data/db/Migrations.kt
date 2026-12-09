@@ -83,5 +83,22 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6)
+    /**
+     * Rotating repeats: every N weeks, or days on, days off, from a start date. Every alarm keeps repeating every week
+     * (1, 0, 0 and no start date are what `RepeatRule` reads as plain weekly).
+     */
+    internal val V6_TO_V7_STATEMENTS: List<String> = listOf(
+        "ALTER TABLE alarms ADD COLUMN repeatEveryWeeks INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE alarms ADD COLUMN cycleOnDays INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE alarms ADD COLUMN cycleOffDays INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE alarms ADD COLUMN repeatAnchorEpochDay INTEGER",
+    )
+
+    val V6_TO_V7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            V6_TO_V7_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6, V6_TO_V7)
 }

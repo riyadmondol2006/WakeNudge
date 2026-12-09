@@ -207,6 +207,50 @@ class DatabaseMigrationTest {
         db.close()
     }
 
+    @Test fun version6To7KeepsEveryAlarmRepeatingEveryWeek() {
+        helper.createDatabase(TEST_DB, 6).apply {
+            insertAlarm(mapOf("id" to 1, "label" to "Weekdays", "hour" to 6, "minute" to 45, "repeatDaysMask" to 31, "skipEpochDay" to 20_800))
+            insertAlarm(mapOf("id" to 2, "label" to "Once", "hour" to 9, "minute" to 0, "repeatDaysMask" to 0, "oneTimeEpochDay" to 20_900, "ringBackground" to "a.jpg"))
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, *Migrations.ALL)
+
+        db.query(
+            "SELECT label, hour, minute, repeatDaysMask, oneTimeEpochDay, skipEpochDay, ringBackground, " +
+                "repeatEveryWeeks, cycleOnDays, cycleOffDays, repeatAnchorEpochDay FROM alarms ORDER BY id",
+        ).use { c ->
+            assertEquals("every alarm is kept", 2, c.count)
+            c.moveToFirst()
+            assertEquals("Weekdays", c.getString(0))
+            assertEquals(6, c.getInt(1)); assertEquals(45, c.getInt(2)); assertEquals(31, c.getInt(3))
+            assertEquals("a pending skip is kept", 20_800L, c.getLong(5))
+            assertEquals("every week", 1, c.getInt(7)); assertEquals(0, c.getInt(8)); assertEquals(0, c.getInt(9))
+            assertTrue("no start date", c.isNull(10))
+            c.moveToNext()
+            assertEquals("Once", c.getString(0))
+            assertEquals(0, c.getInt(3)); assertEquals(20_900L, c.getLong(4)); assertEquals("a.jpg", c.getString(6))
+            assertEquals(1, c.getInt(7)); assertEquals(0, c.getInt(8)); assertEquals(0, c.getInt(9))
+            assertTrue(c.isNull(10))
+        }
+        db.close()
+    }
+
+    @Test fun anInstallFromVersion1ReachesVersion7() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            insertAlarm(mapOf("id" to 3, "label" to "First install", "hour" to 5, "minute" to 15, "repeatDaysMask" to 127))
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, *Migrations.ALL)
+        db.query("SELECT label, repeatDaysMask, ao_emergencyStopEnabled, repeatEveryWeeks, cycleOnDays, repeatAnchorEpochDay FROM alarms").use { c ->
+            c.moveToFirst()
+            assertEquals("First install", c.getString(0))
+            assertEquals(127, c.getInt(1)); assertEquals(1, c.getInt(2)); assertEquals(1, c.getInt(3)); assertEquals(0, c.getInt(4))
+            assertTrue(c.isNull(5))
+        }
+        db.close()
+    }
+
     @Test fun version3To5KeepsEverythingAndAStrictAlarmGetsItsWayOut() {
         helper.createDatabase(TEST_DB, 3).apply {
             insertAlarm(mapOf("id" to 1, "label" to "Plain", "hour" to 7, "minute" to 30, "ao_emergencyStopEnabled" to 1))

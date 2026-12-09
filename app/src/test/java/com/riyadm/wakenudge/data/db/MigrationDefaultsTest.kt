@@ -93,6 +93,23 @@ class MigrationDefaultsTest {
         assertEquals("a new alarm has no picture", null, model.ringBackground)
     }
 
+    @Test fun `version 7 adds the repeat pattern columns with every alarm repeating weekly as before`() {
+        val notNull = Migrations.V6_TO_V7_STATEMENTS.mapNotNull { addColumn.matchEntire(it) }
+            .associate { it.groupValues[2] to it.groupValues[4] }
+        val nullable = Migrations.V6_TO_V7_STATEMENTS.mapNotNull { Regex("ALTER TABLE alarms ADD COLUMN (\\w+) INTEGER").matchEntire(it)?.groupValues?.get(1) }
+        assertEquals("every statement is a new alarm column", Migrations.V6_TO_V7_STATEMENTS.size, notNull.size + nullable.size)
+        assertEquals(setOf("repeatEveryWeeks", "cycleOnDays", "cycleOffDays"), notNull.keys)
+        assertEquals(listOf("repeatAnchorEpochDay"), nullable)
+        assertEquals(columns(7, "alarms") - columns(6, "alarms"), notNull.keys + nullable)
+        assertEquals("history gains nothing", columns(6, "alarm_events"), columns(7, "alarm_events"))
+        val model = com.riyadm.wakenudge.domain.model.Alarm()
+        assertEquals(sqlOf(model.repeatEveryWeeks), notNull["repeatEveryWeeks"])
+        assertEquals(sqlOf(model.cycleOnDays), notNull["cycleOnDays"])
+        assertEquals(sqlOf(model.cycleOffDays), notNull["cycleOffDays"])
+        assertEquals("a new alarm has no start date", null, model.repeatAnchorEpochDay)
+        assertTrue("the defaults are plain weekly", com.riyadm.wakenudge.domain.scheduling.RepeatRule.isWeekly(model.copy(repeatDaysMask = 1)))
+    }
+
     @Test fun `only a strict alarm has anything changed by the migration`() {
         val writes = Migrations.V3_TO_V4_STATEMENTS.filter { !it.startsWith("ALTER TABLE") }
         assertEquals(listOf("UPDATE alarms SET ao_wayOutDelayMinutes = 3 WHERE ao_emergencyStopEnabled = 0"), writes)
