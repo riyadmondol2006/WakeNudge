@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 object Channels {
     const val RING = "ring_v1"
     const val UPCOMING = "upcoming_v1"
-    const val SNOOZED = "snoozed_v1"
+    const val SNOOZED = "snoozed_v2"
     const val MISSED = "missed_v1"
     const val WAKE_CHECK = "wake_check_v1"
     const val TIMER_RUNNING = "timer_running_v2"
@@ -124,7 +124,10 @@ class Notifier @Inject constructor(
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
                 channel(Channels.UPCOMING, R.string.channel_upcoming, R.string.channel_upcoming_desc, NotificationManager.IMPORTANCE_LOW),
-                channel(Channels.SNOOZED, R.string.channel_snoozed, R.string.channel_snoozed_desc, NotificationManager.IMPORTANCE_LOW),
+                channel(Channels.SNOOZED, R.string.channel_snoozed, R.string.channel_snoozed_desc, NotificationManager.IMPORTANCE_DEFAULT) {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
                 channel(Channels.MISSED, R.string.channel_missed, R.string.channel_missed_desc, NotificationManager.IMPORTANCE_HIGH),
                 channel(Channels.WAKE_CHECK, R.string.channel_wake_check, R.string.channel_wake_check_desc, NotificationManager.IMPORTANCE_HIGH) {
                     setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, alarmAttrs)
@@ -152,6 +155,7 @@ class Notifier @Inject constructor(
             ),
         )
         nm.deleteNotificationChannel("timer_running_v1")
+        nm.deleteNotificationChannel("snoozed_v1")
     }
 
     // ---- ringing alarm -------------------------------------------------------------------------------------
@@ -272,17 +276,32 @@ class Notifier @Inject constructor(
     fun showSnoozed(alarm: Alarm, untilMillis: Long, eventId: Long = RingTarget.ANY_EVENT) {
         val title = alarm.label.ifBlank { context.getString(R.string.notif_alarm_default_title) }
         val until = TimeText.format(Instant.ofEpochMilli(untilMillis).atZone(ZoneId.systemDefault()).toLocalTime(), is24Hour())
+        val snoozedTitle = context.getString(R.string.notif_snoozed_title, title)
         val b = NotificationCompat.Builder(context, Channels.SNOOZED)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(context.getString(R.string.notif_snoozed_title, title))
-            .setContentText(context.getString(R.string.notif_snoozed_text, until))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setWhen(untilMillis)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setOnlyAlertOnce(true)
+            .setRequestPromotedOngoing(true)
             .setContentIntent(mainIntent(alarm.id))
             .addAction(0, context.getString(R.string.action_wake_now), broadcast(Actions.SNOOZE_WAKE_NOW, alarm.id))
+        // MetricStyle.apply() is a visual no-op below API 37; keep the title/text/chronometer fallback there and omit the duplicate title on 37+.
+        if (Build.VERSION.SDK_INT >= 37) {
+            val value = NotificationCompat.Metric.TimeDifference.forTimer(
+                Instant.ofEpochMilli(untilMillis),
+                NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER,
+            )
+            b.setStyle(NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(value, snoozedTitle)).setCriticalMetric(0))
+            b.addExtras(Bundle().apply { putBoolean("android.app.preferSmallIcon", true) })
+        } else {
+            b.setContentTitle(snoozedTitle)
+                .setContentText(context.getString(R.string.notif_snoozed_text, until))
+                .setWhen(untilMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
         // Like the ring notification: an alarm that needs a mission or a hold is ended on the ring screen, not here.
         if (alarm.dismissesWithOneTap) {
             b.addAction(0, context.getString(R.string.action_dismiss), broadcast(Actions.DISMISS, alarm.id, eventId = eventId))
