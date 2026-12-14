@@ -385,16 +385,17 @@ class Notifier @Inject constructor(
 
     // ---- timers --------------------------------------------------------------------------------------------
 
-    fun showTimerRunning(timer: CountdownTimer) {
+    fun showTimerRunning(timer: CountdownTimer, promote: Boolean = timer.state == TimerState.RUNNING) {
         val title = timer.label.ifBlank { context.getString(R.string.timer_default_name) }
         val isRunning = timer.state == TimerState.RUNNING
+        val shouldPromote = isRunning && promote
         val b = NotificationCompat.Builder(context, Channels.TIMER_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setRequestPromotedOngoing(isRunning)
+            .setRequestPromotedOngoing(shouldPromote)
             .setContentIntent(mainIntent(0, MainActivity.ACTION_SHOW_TIMERS))
         // MetricStyle.apply() is a visual no-op below API 37; keep the chronometer fallback there and omit the duplicate title on 37+.
         if (Build.VERSION.SDK_INT >= 37) {

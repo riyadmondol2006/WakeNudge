@@ -25,6 +25,7 @@ class TimerController @Inject constructor(
     private val surfaces: SurfaceRefresher,
 ) {
     private val lock = Mutex()
+    private var promotedTimerId: Long? = null
 
     suspend fun create(durationMs: Long, label: String, startNow: Boolean): Long = lock.withLock {
         val id = timers.save(CountdownTimer(label = label.trim(), durationMs = durationMs.coerceIn(1_000, MAX_MS), remainingMs = durationMs.coerceIn(1_000, MAX_MS)))
@@ -43,7 +44,7 @@ class TimerController @Inject constructor(
         val running = timer.copy(state = TimerState.RUNNING, endsAtMillis = endsAt, remainingMs = remaining)
         timers.save(running)
         pending.setExact(TriggerKind.TIMER, id, endsAt)
-        notifier.showTimerRunning(running)
+        refreshRunningNotifications(changedId = id)
         surfaces.refreshAll()
     }
 
@@ -56,7 +57,9 @@ class TimerController @Inject constructor(
         val paused = timer.copy(state = TimerState.PAUSED, remainingMs = remaining)
         timers.save(paused)
         pending.cancel(TriggerKind.TIMER, id)
-        notifier.showTimerRunning(paused)
+        notifier.showTimerRunning(paused, promote = false)
+        if (promotedTimerId == id) promotedTimerId = null
+        refreshRunningNotifications(changedId = null)
         surfaces.refreshAll()
     }
 
@@ -67,6 +70,8 @@ class TimerController @Inject constructor(
         pending.cancel(TriggerKind.TIMER, id)
         notifier.cancelTimer(id)
         timers.save(timer.copy(state = TimerState.IDLE, remainingMs = timer.durationMs, endsAtMillis = 0))
+        if (promotedTimerId == id) promotedTimerId = null
+        refreshRunningNotifications(changedId = null)
         surfaces.refreshAll()
     }
 
@@ -80,7 +85,7 @@ class TimerController @Inject constructor(
                 val updated = timer.copy(endsAtMillis = endsAt, durationMs = timer.durationMs + 60_000)
                 timers.save(updated)
                 pending.setExact(TriggerKind.TIMER, id, endsAt)
-                notifier.showTimerRunning(updated)
+                refreshRunningNotifications(changedId = id)
             }
             TimerState.PAUSED, TimerState.IDLE -> timers.save(
                 timer.copy(remainingMs = timer.remainingMs + 60_000, durationMs = timer.durationMs + 60_000),
@@ -96,7 +101,35 @@ class TimerController @Inject constructor(
         pending.cancel(TriggerKind.TIMER, id)
         notifier.cancelTimer(id)
         timers.delete(id)
+        if (promotedTimerId == id) promotedTimerId = null
+        refreshRunningNotifications(changedId = null)
         surfaces.refreshAll()
+    }
+
+    /**
+     * Promote only the soonest-ending running timer so it owns the status bar chip.
+     *
+     * Tracks [promotedTimerId] to skip unchanged notifications and always posts the promotion
+     * before any demotion: re-posting all running timers demote-first can trip Android's
+     * per-package enqueue rate limit (mMaxPackageEnqueueRate=5.0) during rapid "+1 min" taps,
+     * dropping the trailing promote=true update and collapsing both timers into
+     * Aggregate_AlertingSection with no promoted chip.
+     */
+    private suspend fun refreshRunningNotifications(changedId: Long?) {
+        val now = time.nowMillis()
+        val running = timers.getTimers().filter { it.state == TimerState.RUNNING && it.endsAtMillis > now }
+        val soonest = running.minByOrNull { it.endsAtMillis }
+        val previousId = promotedTimerId
+        val nextId = soonest?.id
+        promotedTimerId = nextId
+
+        if (soonest != null && (nextId != previousId || nextId == changedId)) {
+            notifier.showTimerRunning(soonest, promote = true)
+        }
+        val toDemote = running.filter { it.id != nextId && (it.id == previousId || it.id == changedId) }
+        for (timer in toDemote) {
+            notifier.showTimerRunning(timer, promote = false)
+        }
     }
 
     private companion object {
