@@ -10,6 +10,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
@@ -37,6 +38,7 @@ import com.riyadm.wakenudge.ui.ring.RingActivity
 import com.riyadm.wakenudge.ui.ring.SafeRingActivity
 import com.riyadm.wakenudge.ui.ring.WakeCheckActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -48,10 +50,10 @@ import kotlinx.coroutines.launch
 object Channels {
     const val RING = "ring_v1"
     const val UPCOMING = "upcoming_v1"
-    const val SNOOZED = "snoozed_v1"
+    const val SNOOZED = "snoozed_v2"
     const val MISSED = "missed_v1"
     const val WAKE_CHECK = "wake_check_v1"
-    const val TIMER_RUNNING = "timer_running_v1"
+    const val TIMER_RUNNING = "timer_running_v2"
     const val TIMER_DONE = "timer_done_v1"
     const val BEDTIME = "bedtime_v1"
     const val PROBLEMS = "problems_v1"
@@ -122,7 +124,10 @@ class Notifier @Inject constructor(
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
                 channel(Channels.UPCOMING, R.string.channel_upcoming, R.string.channel_upcoming_desc, NotificationManager.IMPORTANCE_LOW),
-                channel(Channels.SNOOZED, R.string.channel_snoozed, R.string.channel_snoozed_desc, NotificationManager.IMPORTANCE_LOW),
+                channel(Channels.SNOOZED, R.string.channel_snoozed, R.string.channel_snoozed_desc, NotificationManager.IMPORTANCE_DEFAULT) {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
                 channel(Channels.MISSED, R.string.channel_missed, R.string.channel_missed_desc, NotificationManager.IMPORTANCE_HIGH),
                 channel(Channels.WAKE_CHECK, R.string.channel_wake_check, R.string.channel_wake_check_desc, NotificationManager.IMPORTANCE_HIGH) {
                     setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, alarmAttrs)
@@ -130,7 +135,10 @@ class Notifier @Inject constructor(
                     vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 400)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
-                channel(Channels.TIMER_RUNNING, R.string.channel_timer_running, R.string.channel_timer_running_desc, NotificationManager.IMPORTANCE_LOW),
+                channel(Channels.TIMER_RUNNING, R.string.channel_timer_running, R.string.channel_timer_running_desc, NotificationManager.IMPORTANCE_DEFAULT) {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
                 channel(Channels.TIMER_DONE, R.string.channel_timer_done, R.string.channel_timer_done_desc, NotificationManager.IMPORTANCE_HIGH) {
                     setSound(null, null)
                     enableVibration(false)
@@ -146,6 +154,8 @@ class Notifier @Inject constructor(
                 },
             ),
         )
+        nm.deleteNotificationChannel("timer_running_v1")
+        nm.deleteNotificationChannel("snoozed_v1")
     }
 
     // ---- ringing alarm -------------------------------------------------------------------------------------
@@ -266,17 +276,32 @@ class Notifier @Inject constructor(
     fun showSnoozed(alarm: Alarm, untilMillis: Long, eventId: Long = RingTarget.ANY_EVENT) {
         val title = alarm.label.ifBlank { context.getString(R.string.notif_alarm_default_title) }
         val until = TimeText.format(Instant.ofEpochMilli(untilMillis).atZone(ZoneId.systemDefault()).toLocalTime(), is24Hour())
+        val snoozedTitle = context.getString(R.string.notif_snoozed_title, title)
         val b = NotificationCompat.Builder(context, Channels.SNOOZED)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(context.getString(R.string.notif_snoozed_title, title))
-            .setContentText(context.getString(R.string.notif_snoozed_text, until))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setWhen(untilMillis)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setOnlyAlertOnce(true)
+            .setRequestPromotedOngoing(true)
             .setContentIntent(mainIntent(alarm.id))
             .addAction(0, context.getString(R.string.action_wake_now), broadcast(Actions.SNOOZE_WAKE_NOW, alarm.id))
+        // MetricStyle.apply() is a visual no-op below API 37; keep the title/text/chronometer fallback there and omit the duplicate title on 37+.
+        if (Build.VERSION.SDK_INT >= 37) {
+            val value = NotificationCompat.Metric.TimeDifference.forTimer(
+                Instant.ofEpochMilli(untilMillis),
+                NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER,
+            )
+            b.setStyle(NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(value, snoozedTitle)).setCriticalMetric(0))
+            b.addExtras(Bundle().apply { putBoolean("android.app.preferSmallIcon", true) })
+        } else {
+            b.setContentTitle(snoozedTitle)
+                .setContentText(context.getString(R.string.notif_snoozed_text, until))
+                .setWhen(untilMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
         // Like the ring notification: an alarm that needs a mission or a hold is ended on the ring screen, not here.
         if (alarm.dismissesWithOneTap) {
             b.addAction(0, context.getString(R.string.action_dismiss), broadcast(Actions.DISMISS, alarm.id, eventId = eventId))
@@ -362,20 +387,44 @@ class Notifier @Inject constructor(
 
     fun showTimerRunning(timer: CountdownTimer) {
         val title = timer.label.ifBlank { context.getString(R.string.timer_default_name) }
+        val isRunning = timer.state == TimerState.RUNNING
         val b = NotificationCompat.Builder(context, Channels.TIMER_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setContentTitle(title)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setRequestPromotedOngoing(isRunning)
             .setContentIntent(mainIntent(0, MainActivity.ACTION_SHOW_TIMERS))
-        if (timer.state == TimerState.RUNNING) {
-            b.setWhen(timer.endsAtMillis).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
+        // MetricStyle.apply() is a visual no-op below API 37; keep the chronometer fallback there and omit the duplicate title on 37+.
+        if (Build.VERSION.SDK_INT >= 37) {
+            val value = if (isRunning) {
+                NotificationCompat.Metric.TimeDifference.forTimer(
+                    Instant.ofEpochMilli(timer.endsAtMillis),
+                    NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER,
+                )
+            } else {
+                NotificationCompat.Metric.TimeDifference.forPausedTimer(
+                    Duration.ofMillis(timer.remainingMs.coerceAtLeast(0L)),
+                    NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER,
+                )
+            }
+            val label = if (isRunning) title else context.getString(R.string.notif_timer_paused, TimeText.clockDuration(timer.remainingMs))
+            b.setStyle(NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(value, label)).setCriticalMetric(0))
+            b.addExtras(Bundle().apply { putBoolean("android.app.preferSmallIcon", true) })
+        } else {
+            b.setContentTitle(title)
+            if (isRunning) {
+                b.setWhen(timer.endsAtMillis).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
+            } else {
+                b.setContentText(context.getString(R.string.notif_timer_paused, TimeText.clockDuration(timer.remainingMs)))
+                b.setShowWhen(false)
+            }
+        }
+        if (isRunning) {
             b.addAction(0, context.getString(R.string.action_pause), broadcast(Actions.TIMER_PAUSE, timer.id))
             b.addAction(0, context.getString(R.string.action_add_minute), broadcast(Actions.TIMER_ADD_MINUTE, timer.id))
         } else {
-            b.setContentText(context.getString(R.string.notif_timer_paused, TimeText.clockDuration(timer.remainingMs)))
-            b.setShowWhen(false)
             b.addAction(0, context.getString(R.string.action_resume), broadcast(Actions.TIMER_RESUME, timer.id))
         }
         b.addAction(0, context.getString(R.string.action_reset), broadcast(Actions.TIMER_RESET, timer.id))
